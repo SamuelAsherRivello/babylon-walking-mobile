@@ -14,7 +14,7 @@ export class PlayerStateEffects {
   private readonly white = Color3.White()
   private restoreInSeconds = 0
   private updateBlinkInSeconds = 0
-  private readonly observer: { remove: () => void }
+  private readonly removeObserver: () => void
 
   public constructor(
     scene: Scene,
@@ -35,22 +35,25 @@ export class PlayerStateEffects {
       this.blink(this.black)
       this.updateBlinkInSeconds = updateBlinkIntervalSeconds
     })
-    this.observer = scene.onBeforeRenderObservable.add(() => {
+    const observer = scene.onBeforeRenderObservable.add(() => {
       this.restoreInSeconds -= scene.getEngine().getDeltaTime() / 1000
       this.updateBlinkInSeconds -= scene.getEngine().getDeltaTime() / 1000
       if (this.restoreInSeconds <= 0) {
-        this.material.diffuseColor.copyFrom(this.originalColor)
+        this.material.diffuseColor = this.originalColor.clone()
       }
     })
+    this.removeObserver = () => {
+      scene.onBeforeRenderObservable.remove(observer)
+    }
   }
 
   public dispose(): void {
-    this.observer.remove()
-    this.material.diffuseColor.copyFrom(this.originalColor)
+    this.removeObserver()
+    this.material.diffuseColor = this.originalColor.clone()
   }
 
   private blink(color: Color3): void {
-    this.material.diffuseColor.copyFrom(color)
+    this.material.diffuseColor = color.clone()
     this.restoreInSeconds = blinkDurationSeconds
   }
 

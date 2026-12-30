@@ -65,7 +65,8 @@ export class RenderResolutionController {
 
   public constructor(
     private readonly engine: RenderResolutionEngine,
-    private readonly adaptToDeviceRatio: boolean
+    private readonly adaptToDeviceRatio: boolean,
+    private readonly setRenderSize?: (width: number, height: number) => void
   ) {}
 
   public synchronize(
@@ -105,7 +106,14 @@ export class RenderResolutionController {
 
     if (signature !== this.lastSignature) {
       this.lastSignature = signature
-      this.engine.resize()
+      if (this.setRenderSize) {
+        this.setRenderSize(
+          Math.max(1, Math.floor(width / hardwareScalingLevel)),
+          Math.max(1, Math.floor(height / hardwareScalingLevel))
+        )
+      } else {
+        this.engine.resize()
+      }
     }
 
     const displayScale = this.adaptToDeviceRatio

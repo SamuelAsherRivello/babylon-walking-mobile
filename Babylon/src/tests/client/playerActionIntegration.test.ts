@@ -10,7 +10,7 @@ const source = readFileSync(
 describe('player action runtime integration', () => {
   it('shares action definitions between keyboard and virtual controls', () => {
     expect(source).toContain('const gameplayActions = createGameplayActions(')
-    expect(source).toContain('window,\n    gameplayActions')
+    expect(source).toMatch(/window,\s+gameplayActions/)
     expect(source).toContain('actions: gameplayActions')
   })
 
@@ -25,7 +25,7 @@ describe('player action runtime integration', () => {
       'playerActions.update(inputDeltaSeconds)'
     )
     const throttleIndex = source.indexOf(
-      'if (!renderScheduler.shouldRender(now))'
+      'renderScheduler.shouldRender(now)'
     )
     const actionDisposeIndex = source.indexOf('playerActions.dispose()')
     const engineDisposeIndex = source.indexOf('engine.dispose()')

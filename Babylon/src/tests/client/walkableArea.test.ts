@@ -31,6 +31,7 @@ describe('walkable area', () => {
     const area = createWalkableArea(scene, {
       id: 'walkable',
       player,
+      playerClearance: Math.SQRT1_2,
       position: Vector3.Zero(),
       size_x: 20,
       size_z: 20

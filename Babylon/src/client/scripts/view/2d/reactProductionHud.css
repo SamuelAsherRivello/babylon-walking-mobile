@@ -48,7 +48,7 @@
 .game-controls {
   position: absolute;
   right: env(safe-area-inset-right);
-  bottom: max(90px, env(safe-area-inset-bottom));
+  bottom: max(160px, env(safe-area-inset-bottom));
   left: env(safe-area-inset-left);
   display: flex;
   height: calc(clamp(56px, 22cqw, 96px) + 2em);
@@ -68,7 +68,21 @@
   font-size: clamp(8px, 2.5cqw, 16px);
 }
 
-@media (orientation: landscape) {
+@container (min-aspect-ratio: 1/1) {
+  .game-controls {
+    bottom: max(145px, env(safe-area-inset-bottom));
+    height: calc(clamp(48px, 16cqh, 64px) + 2em);
+  }
+
+  .game-controls .game-movement-visual {
+    left: calc(16px + clamp(48px, 16cqh, 64px) / 2);
+    transform: translate(-50%, calc(clamp(48px, 16cqh, 64px) / -2));
+  }
+
+  .game-controls .game-stick {
+    width: clamp(48px, 16cqh, 64px);
+  }
+
   .game-actions {
     box-sizing: border-box;
     flex-basis: max(40%, calc(144px + 10%));
@@ -142,4 +156,33 @@
   background: rgba(25, 20, 22, 0.94);
   text-align: center;
   pointer-events: auto;
+}
+
+@container (max-height: 320px) {
+  .game-hud-info {
+    top: max(8px, env(safe-area-inset-top));
+    font-size: 10px;
+  }
+
+  .game-inventory-slot {
+    width: 22px;
+  }
+
+  .game-controls {
+    bottom: max(50px, env(safe-area-inset-bottom));
+    height: 64px;
+  }
+
+  .game-controls .game-movement-visual {
+    left: 40px;
+    transform: translate(-50%, -24px);
+  }
+
+  .game-controls .game-stick {
+    width: 48px;
+  }
+
+  .game-actions .game-control {
+    font-size: 9px;
+  }
 }

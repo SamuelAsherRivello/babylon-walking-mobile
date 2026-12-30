@@ -10,7 +10,7 @@ describe('debug input labels', () => {
     const labels = getDebugInputLabels(debugPreferenceDefaults)
 
     expect(labels).toContain('1 = Toggle HUD')
-    expect(labels).toContain('2 = Toggle Inspector')
+    expect(labels).not.toContain('2 = Toggle Inspector')
     expect(labels).toContain('3 = Toggle Antialias')
     expect(labels).toContain('4 = Toggle Upscaling')
     expect(labels).toContain('5 = Toggle FPS')

@@ -39,7 +39,7 @@ describe('prototype scene bootstrap', () => {
     expect(source).toContain(
       'const prototype = world.prototype'
     )
-    expect(source).toContain('camera.attachControl(canvas, true)')
+    expect(source).toContain('attachGameCamera(camera, scene, canvas)')
     expect(source).toContain(
       'configureRuntimeCamera(camera, prototype.player)'
     )
@@ -50,9 +50,9 @@ describe('prototype scene bootstrap', () => {
   it('uses the new runtime labels without changing fullscreen input', () => {
     const source = readClientSource()
 
-    expect(source).toContain('runtimeInputLabels')
+    expect(source).toContain('getDebugInputLabels(debugPreferences)')
     expect(source).not.toContain('Left Mouse = Move Camera')
-    expect(source).toContain('onFullscreen: toggleFullscreen')
+    expect(source).not.toContain('onFullscreen: toggleFullscreen')
   })
 
   it('keeps keyboard HUD input separate from three-finger mobile mode', () => {
@@ -121,9 +121,12 @@ describe('prototype scene bootstrap', () => {
     expect(source).toContain(
       'runtimeInput.setPlayerAnalogInput(direction)'
     )
-    expect(countMatches(source, 'threeFingerTap.dispose()')).toBe(1)
-    expect(countMatches(source, 'runtimeInput.dispose()')).toBe(1)
-    expect(countMatches(source, 'productionHud.dispose()')).toBe(1)
+    expect(source).toContain('cleanup.push(() => threeFingerTap.dispose())')
+    expect(source).toContain('cleanup.push(() => runtimeInput.dispose())')
+    expect(source).toContain('cleanup.push(() => productionHud.dispose())')
+    expect(source).toContain('threeFingerTap.dispose()')
+    expect(source).toContain('runtimeInput.dispose()')
+    expect(source).toContain('productionHud.dispose()')
   })
 
   it('places a Maple Tree 4 away from the Player at startup', () => {
@@ -192,7 +195,7 @@ describe('prototype scene bootstrap', () => {
     expect(source).toContain('createInventorySlots(')
     expect(source).toContain('progression.quest.appleCount')
     expect(source).toContain('runtimeInput.setEnabled(false)')
-    expect(source).toContain('camera.detachControl()')
+    expect(source).toContain('disableCamera()')
     expect(source).not.toContain('blockPrimaryMouseCameraInput')
     expect(source).toContain("'Level Complete'")
     expect(source).toContain("'Next Level?'")
@@ -205,7 +208,7 @@ describe('prototype scene bootstrap', () => {
     expect(source).not.toContain('productionHud.setTitle(')
     expect(source).toContain('runtimeInput.setEnabled(true)')
     expect(source).toContain('virtualController.setEnabled(true)')
-    expect(source).toContain('camera.attachControl(canvas, true)')
+    expect(source).toContain('enableCamera()')
     expect(source).toContain('window.location.reload()')
   })
 

@@ -9,6 +9,7 @@ export type GameDiagnostics = {
 }
 
 export const diagnosticsEvent = 'babylon-game-diagnostics'
+export const toggleDiagnosticsEvent = 'babylon-toggle-diagnostics'
 
 export class TemplateDiagnostics {
   private visible = true
@@ -16,6 +17,7 @@ export class TemplateDiagnostics {
 
   public toggle(): boolean {
     this.visible = !this.visible
+    window.dispatchEvent(new Event(toggleDiagnosticsEvent))
     return this.visible
   }
 

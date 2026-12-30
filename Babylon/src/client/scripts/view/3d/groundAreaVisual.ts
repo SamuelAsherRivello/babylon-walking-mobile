@@ -138,9 +138,9 @@ function createFill(
     `${id}-ground-area-fill-material`,
     scene
   )
-  material.diffuseColor.copyFrom(color)
-  material.emissiveColor.copyFrom(color)
-  material.specularColor.copyFrom(Color3.Black())
+  material.diffuseColor = color.clone()
+  material.emissiveColor = color.clone()
+  material.specularColor = Color3.Black()
   material.alpha = alpha
   material.disableLighting = true
   material.backFaceCulling = false
@@ -166,8 +166,8 @@ export class GroundAreaVisual {
     }
 
     const nextColor = requireColor(color, 'fill color')
-    this.fillMaterial.diffuseColor.copyFrom(nextColor)
-    this.fillMaterial.emissiveColor.copyFrom(nextColor)
+    this.fillMaterial.diffuseColor = nextColor.clone()
+    this.fillMaterial.emissiveColor = nextColor.clone()
 
     if (alpha !== undefined) {
       this.fillMaterial.alpha = requireAlpha(alpha)

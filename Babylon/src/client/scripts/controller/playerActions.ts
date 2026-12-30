@@ -66,16 +66,8 @@ export class PlayerActionController {
       return
     }
 
-    this.player.computeWorldMatrix(true)
-    const direction = this.player
-      .getDirection(Vector3.Forward())
-    direction.y = 0
-
-    if (direction.lengthSquared() === 0) {
-      direction.copyFromFloats(0, 0, 1)
-    } else {
-      direction.normalize()
-    }
+    const heading = this.player.rotation.y
+    const direction = new Vector3(Math.sin(heading), 0, Math.cos(heading))
 
     const mesh = MeshBuilder.CreateSphere(
       `PlayerShot${this.nextShotId}`,
@@ -83,7 +75,7 @@ export class PlayerActionController {
       this.scene
     )
     this.nextShotId += 1
-    mesh.position.copyFrom(this.player.getAbsolutePosition())
+    mesh.position.copyFrom(this.player.position)
     mesh.position.addInPlace(direction.scale(playerShotSpawnOffset))
     mesh.material = this.shotMaterial
     this.shots.push({

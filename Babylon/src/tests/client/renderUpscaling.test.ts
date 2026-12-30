@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   RenderResolutionController,
   cycleTemplateRenderScale,
@@ -49,6 +49,18 @@ class FakeRenderEngine implements RenderResolutionEngine {
 }
 
 describe('render upscaling', () => {
+  it('applies the calculated backing size through the Lite surface', () => {
+    const viewport = { width: 800, height: 600, devicePixelRatio: 2 }
+    const engine = new FakeRenderEngine(() => viewport)
+    const setSize = vi.fn()
+    const controller = new RenderResolutionController(engine, true, setSize)
+
+    controller.synchronize(viewport, 'Double')
+
+    expect(setSize).toHaveBeenCalledWith(3200, 2400)
+    expect(engine.resizeCount).toBe(0)
+  })
+
   it('cycles the template render scales in order', () => {
     expect(cycleTemplateRenderScale('Off')).toBe('Double')
     expect(cycleTemplateRenderScale('Double')).toBe('4x')

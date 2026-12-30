@@ -14,16 +14,26 @@ function GameContent() {
 
   useEffect(() => {
     if (!host.current) return
+    const target = host.current
+    const abort = new AbortController()
     let disposed = false
     let cleanup: (() => void) | undefined
-    void startGame(host.current, () => pausedRef.current).then((stop) => {
+    void startGame(target, () => pausedRef.current, abort.signal).then(stop => {
       if (disposed) stop()
       else cleanup = stop
     }).catch((error: unknown) => {
       console.error('[game] Startup failed:', error)
+      if (disposed) return
+      const message = document.createElement('p')
+      message.className = 'webgpu-error'
+      message.setAttribute('role', 'alert')
+      message.textContent = 'The game could not start. Please reload.'
+      target.append(message)
+      cleanup = () => message.remove()
     })
     return () => {
       disposed = true
+      abort.abort()
       cleanup?.()
     }
   }, [])

@@ -3,6 +3,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { defineConfig, normalizePath } from 'vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 import react from '@vitejs/plugin-react'
+import { liteCompat } from '@babylonjs/lite-compat/vite'
 
 const havokWasmPath = normalizePath(
   path.resolve(
@@ -26,6 +27,7 @@ export default defineConfig({
   base: './',
   cacheDir: '../node_modules/.vite/babylon',
   plugins: [
+    liteCompat(),
     react(),
     {
       name: 'local-build-size',

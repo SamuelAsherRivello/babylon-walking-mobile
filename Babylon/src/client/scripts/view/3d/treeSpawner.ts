@@ -108,11 +108,8 @@ export class TreeSpawner {
     meshes: AbstractMesh[],
     contactY: number
   ) {
-    root.computeWorldMatrix(true)
-
-    for (const mesh of meshes) {
-      mesh.computeWorldMatrix(true)
-    }
+    root.computeWorldMatrix?.(true)
+    for (const mesh of meshes) mesh.computeWorldMatrix?.(true)
 
     const minimumY = Math.min(
       ...meshes.map(mesh => mesh.getBoundingInfo()
@@ -124,10 +121,7 @@ export class TreeSpawner {
     }
 
     root.position.y += contactY - minimumY
-    root.computeWorldMatrix(true)
-
-    for (const mesh of meshes) {
-      mesh.computeWorldMatrix(true)
-    }
+    root.computeWorldMatrix?.(true)
+    for (const mesh of meshes) mesh.computeWorldMatrix?.(true)
   }
 }

@@ -15,3 +15,38 @@
   aspect-ratio: auto;
   transform: none;
 }
+
+.webgpu-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  color: white;
+  text-align: center;
+}
+
+.corner {
+  --text-color: #f8f1df;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: rgba(25, 20, 22, 0.82);
+  font-family: Arial, sans-serif;
+}
+
+.corner a:hover,
+.corner_option:hover {
+  color: #ffffff;
+}
+
+@container (max-height: 320px) {
+  #config .corner-body,
+  #stats .corner-body {
+    display: none;
+  }
+
+  #config label:has(#hud_checkbox) {
+    display: flex;
+  }
+}

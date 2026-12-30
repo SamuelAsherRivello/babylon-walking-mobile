@@ -1,8 +1,10 @@
 // index.ts - Main entry point for Babylon.js client setup.
 import * as BABYLON from '@babylonjs/core'
+import { setSurfaceSize, type EngineContext } from '@babylonjs/lite'
 import '@babylonjs/loaders/glTF'
 import '../../styles/index.css'
 import { addInput } from './addInput'
+import { attachGameCamera } from './liteCameraControls'
 import { AddOrbiter } from './addOrbiter'
 import { addPostProcess } from '../view/3d/addPostProcess'
 import { TemplateDiagnostics } from '../../../template/diagnostics'
@@ -63,16 +65,44 @@ const clickSoundVolume = 0.35
 
 export async function startGame(
   target: HTMLElement,
-  isPaused: () => boolean = () => false
+  isPaused: () => boolean = () => false,
+  signal?: AbortSignal
+) {
+  const cleanup: Array<() => void> = []
+  try {
+    return await initializeGame(target, isPaused, cleanup, signal)
+  } catch (error) {
+    for (const dispose of cleanup.reverse()) {
+      try { dispose() } catch (cleanupError) {
+        console.warn('[game] Startup cleanup failed:', cleanupError)
+      }
+    }
+    if (signal?.aborted) return () => undefined
+    throw error
+  }
+}
+
+function checkStartup(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new Error('Game startup cancelled')
+}
+
+async function initializeGame(
+  target: HTMLElement,
+  isPaused: () => boolean,
+  cleanup: Array<() => void>,
+  signal?: AbortSignal
 ) {
   const preloader = createPreloader(document)
+  cleanup.push(() => preloader.complete())
   preloader.setStatus('Loading game data...')
   const releaseMetadata = await loadReleaseMetadata(
     import.meta.env.BASE_URL
   )
+  checkStartup(signal)
   const releaseVersion = releaseMetadata.releaseVersion
   const canvas = document.createElement('canvas')
   target.append(canvas)
+  cleanup.push(() => canvas.remove())
   const portraitMobileMedia = window.matchMedia(
     portraitMobileMediaQuery
   )
@@ -125,15 +155,6 @@ export async function startGame(
   }
 
   const configuration = new BabylonConfigurationModel()
-  const toggleFullscreen = async () => {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen()
-      return
-    }
-
-    await document.documentElement.requestFullscreen()
-  }
-
   let engine: BABYLON.Engine | BABYLON.WebGPUEngine
   let scene: BABYLON.Scene
   let debugHud: TemplateDiagnostics
@@ -171,22 +192,29 @@ export async function startGame(
       adaptToDeviceRatio: configuration.adaptToDeviceRatio,
       powerPreference: configuration.powerPreference
     }),
-    createWebGL: () => new BABYLON.Engine(
-      canvas,
-      configuration.antialias,
-      { powerPreference: configuration.powerPreference },
-      configuration.adaptToDeviceRatio
-    ),
     warn: error => {
       console.warn(
-        '[Rendering] WebGPU startup failed; using WebGL.',
+        '[Rendering] WebGPU startup failed.',
         error
       )
     }
   })
+  if (engineResult.engine) cleanup.push(() => engineResult.engine?.dispose())
+  checkStartup(signal)
+  if (!engineResult.engine) {
+    preloader.complete()
+    canvas.remove()
+    const message = document.createElement('p')
+    message.className = 'webgpu-error'
+    message.setAttribute('role', 'alert')
+    message.textContent = engineResult.fallbackReason === 'unavailable'
+      ? 'WebGPU is required. Use a supported browser and a secure origin.'
+      : 'WebGPU could not start. Check browser and device support.'
+    target.append(message)
+    return () => message.remove()
+  }
   engine = engineResult.engine
-  engine.loadingScreen = preloader
-  engine.displayLoadingUI()
+  preloader.displayLoadingUI()
   const readRenderViewport = (): RenderViewport => {
     return {
       width: canvas.clientWidth,
@@ -196,7 +224,11 @@ export async function startGame(
   }
   const renderResolutionController = new RenderResolutionController(
     engine,
-    configuration.adaptToDeviceRatio
+    configuration.adaptToDeviceRatio,
+    (width, height) => {
+      const lite = (engine as unknown as { _lite: EngineContext })._lite
+      setSurfaceSize(lite, width, height)
+    }
   )
   const initialRenderingResolution =
     renderResolutionController.synchronize(
@@ -208,24 +240,16 @@ export async function startGame(
     initialRenderingResolution.displayResolution
   )
   scene = new BABYLON.Scene(engine)
+  cleanup.push(() => scene.dispose())
   preloader.setStatus('Building the world...')
   debugHud = new TemplateDiagnostics()
   debugHud.setRenderingResolution(initialRenderingResolution)
-
-  if (engineResult.renderingType === 'WebGL') {
-    const info = document.createElement('div')
-    info.className = 'info-overlay'
-    info.textContent = engineResult.fallbackReason === 'unavailable'
-      ? 'WebGPU is not available. Using WebGL.'
-      : 'WebGPU could not start. Using WebGL.'
-    document.body.append(info)
-    adjustUIForInspector()
-  }
 
   const observer = new MutationObserver(() => {
     adjustUIForInspector()
   })
   observer.observe(document.body, { childList: true, subtree: true })
+  cleanup.push(() => observer.disconnect())
 
   let updateProductionUiLayout = () => undefined
   const synchronizeRenderResolution = () => {
@@ -251,6 +275,7 @@ export async function startGame(
   }
   const resizeObserver = new ResizeObserver(handleResize)
   resizeObserver.observe(canvas)
+  cleanup.push(() => resizeObserver.disconnect())
 
   debugHud.setVisible(debugPreferences.hudVisible)
   debugHud.setTargetFPS(targetFramerate)
@@ -261,6 +286,15 @@ export async function startGame(
   const visualViewport = window.visualViewport
   visualViewport?.addEventListener('resize', handleResize)
   visualViewport?.addEventListener('scroll', handleResize)
+  cleanup.push(() => {
+    window.removeEventListener('resize', handleResize)
+    window.removeEventListener('orientationchange', handleResize)
+    document.removeEventListener('fullscreenchange', handleResize)
+    portraitMobileMedia.removeEventListener('change', handleResize)
+    visualViewport?.removeEventListener('resize', handleResize)
+    visualViewport?.removeEventListener('scroll', handleResize)
+    resolutionGrid.dispose()
+  })
 
   let addOrbiter = new AddOrbiterClass(
     scene,
@@ -274,6 +308,7 @@ export async function startGame(
     scene,
     import.meta.env.BASE_URL
   )
+  checkStartup(signal)
   const progression = new LevelProgression(levelDefinitions)
   const prototype = world.prototype
   const walkableArea = world.walkableArea
@@ -293,11 +328,23 @@ export async function startGame(
   }
   const camera = createPrototypeCamera(scene)
   configureRuntimeCamera(camera, prototype.player)
+  let detachCamera: (() => void) | undefined
+  const enableCamera = () => {
+    detachCamera?.()
+    detachCamera = attachGameCamera(camera, scene, canvas)
+  }
+  const disableCamera = () => {
+    detachCamera?.()
+    detachCamera = undefined
+  }
+  cleanup.push(disableCamera)
   const playerActions = new PlayerActionController(
     scene,
     prototype.player
   )
+  cleanup.push(() => playerActions.dispose())
   const workManager = new WorkManager()
+  cleanup.push(() => workManager.dispose())
   const playerProgressBar = new PlayerProgressBar(
     scene,
     prototype.player,
@@ -308,11 +355,13 @@ export async function startGame(
       startValue: 0
     }
   )
+  cleanup.push(() => playerProgressBar.dispose())
   const playerStateEffects = new PlayerStateEffects(
     scene,
     prototype.playerMaterial,
     workManager
   )
+  cleanup.push(() => playerStateEffects.dispose())
   const gameplayActions = createGameplayActions({
     onJump: () => playerActions.jump(),
     onShoot: () => playerActions.shoot()
@@ -323,6 +372,7 @@ export async function startGame(
     window,
     gameplayActions
   )
+  cleanup.push(() => runtimeInput.dispose())
 
   const maximumInventorySlotCount = Math.max(
     ...levelDefinitions.flatMap(definition =>
@@ -337,6 +387,7 @@ export async function startGame(
     releaseMetadata.downloadSize,
     target
   )
+  cleanup.push(() => productionHud.dispose())
   const virtualController = productionHud.addVirtualController({
     actions: gameplayActions,
     movement: {
@@ -367,6 +418,7 @@ export async function startGame(
     continueCompletion()
   }
   window.addEventListener('keydown', handleCompletionKey)
+  cleanup.push(() => window.removeEventListener('keydown', handleCompletionKey))
   const getQuestSoundUrl = (sound: string) =>
     `${import.meta.env.BASE_URL}${sound}`
   const startActiveLevel = () => {
@@ -395,7 +447,7 @@ export async function startGame(
     productionHud.hidePrompt()
     runtimeInput.setEnabled(true)
     virtualController.setEnabled(true)
-    camera.attachControl(canvas, true)
+    enableCamera()
     isCompletionActionPending = false
     workManager.clear('apple')
     playerProgressBar.setValue(0)
@@ -442,7 +494,7 @@ export async function startGame(
     }
     runtimeInput.setEnabled(false)
     virtualController.setEnabled(false)
-    camera.detachControl()
+    disableCamera()
     const isFinalLevel = progression.isFinalLevel
     continueCompletion = async () => {
       if (isCompletionActionPending || isPaused()) return
@@ -469,9 +521,9 @@ export async function startGame(
   }
 
   preloader.setStatus('Ready')
-  engine.hideLoadingUI()
+  preloader.hideLoadingUI()
 
-  const pipeline = addPostProcess(scene, [camera])
+  const pipeline = addPostProcess(scene, configuration.antialias)
 
   const inputController = addInput(canvas, scene, {
     onClick: () => {
@@ -480,7 +532,6 @@ export async function startGame(
       }
       soundManager.playEffect(worldClickSoundUrl, clickSoundVolume)
     },
-    onFullscreen: toggleFullscreen,
     onHud: toggleDebugHud,
     onInspector: inspectorOpen => {
       if (debugPreferences.inspectorOpen === inspectorOpen) {
@@ -543,6 +594,7 @@ export async function startGame(
   }, {
     initialInspectorOpen: debugPreferences.inspectorOpen
   })
+  cleanup.push(() => inputController.dispose())
 
   const applyDebugPreferences = () => {
     configuration.antialias = debugPreferences.antialias
@@ -612,6 +664,7 @@ export async function startGame(
   const threeFingerTap = new ThreeFingerTapController(window, () => {
     void toggleMobileMode()
   })
+  cleanup.push(() => threeFingerTap.dispose())
 
   let lastOrbiterTime = performance.now()
   let lastInputTime = performance.now()
@@ -624,31 +677,7 @@ export async function startGame(
     }
   }
 
-  scene.physicsEnabled = false
-  const physicsStepMs = 1000 / 60
-  const maximumPhysicsSteps = 5
-  let physicsAccumulatorMs = 0
-  let lastPhysicsTime = performance.now()
   let wasPaused = false
-
-  const advancePhysics = (now: number) => {
-    const elapsedMs = Math.max(0, now - lastPhysicsTime)
-    lastPhysicsTime = now
-    physicsAccumulatorMs = Math.min(
-      physicsAccumulatorMs + elapsedMs,
-      physicsStepMs * maximumPhysicsSteps
-    )
-    let physicsSteps = 0
-
-    while (
-      physicsAccumulatorMs >= physicsStepMs &&
-      physicsSteps < maximumPhysicsSteps
-    ) {
-      scene._advancePhysicsEngineStep(physicsStepMs)
-      physicsAccumulatorMs -= physicsStepMs
-      physicsSteps += 1
-    }
-  }
 
   let lastFPSUpdateTime = 0
   let renderedFrames = 0
@@ -656,27 +685,26 @@ export async function startGame(
   engine.runRenderLoop(() => {
     const now = performance.now()
     if (isPaused()) {
+      pipeline.setRenderingEnabled(false)
       if (!wasPaused) {
         runtimeInput.setEnabled(false)
         virtualController.setEnabled(false)
+        disableCamera()
         wasPaused = true
       }
-      lastPhysicsTime = now
       lastInputTime = now
       lastOrbiterTime = now
-      physicsAccumulatorMs = 0
       return
     }
     if (wasPaused) {
       const inputEnabled = !progression.quest.isComplete
       runtimeInput.setEnabled(inputEnabled)
       virtualController.setEnabled(inputEnabled)
-      lastPhysicsTime = now
+      if (inputEnabled) enableCamera()
       lastInputTime = now
       lastOrbiterTime = now
       wasPaused = false
     }
-    advancePhysics(now)
     const inputDeltaSeconds = (now - lastInputTime) / 1000
     lastInputTime = now
     runtimeInput.update(inputDeltaSeconds)
@@ -701,11 +729,12 @@ export async function startGame(
     lastOrbiterTime = now
     updateOrbiters(deltaSeconds)
 
-    if (!renderScheduler.shouldRender(now)) {
+    const shouldRender = renderScheduler.shouldRender(now)
+    pipeline.setRenderingEnabled(shouldRender)
+    if (!shouldRender) {
       return
     }
 
-    scene.render()
     renderedFrames += 1
 
     if (now - lastFPSUpdateTime >= 1000) {
@@ -717,9 +746,14 @@ export async function startGame(
   })
   handleResize()
 
+  let runtimeDisposed = false
   const disposeRuntime = () => {
+    if (runtimeDisposed) return
+    runtimeDisposed = true
+    window.removeEventListener('beforeunload', disposeRuntime)
     window.removeEventListener('keydown', handleCompletionKey)
     inputController.dispose()
+    disableCamera()
     threeFingerTap.dispose()
     runtimeInput.dispose()
     playerActions.dispose()
@@ -736,7 +770,9 @@ export async function startGame(
     portraitMobileMedia.removeEventListener('change', handleResize)
     visualViewport?.removeEventListener('resize', handleResize)
     visualViewport?.removeEventListener('scroll', handleResize)
+    scene.dispose()
     engine.dispose()
+    canvas.remove()
   }
   window.addEventListener('beforeunload', disposeRuntime, {
     once: true

@@ -12,22 +12,14 @@ describe('physics frame-rate independence', () => {
     expect(source).toContain('setTimeStep(1 / 60)')
   })
 
-  it('steps physics before any render-fps throttle', () => {
+  it('lets Lite drive the render loop without manual physics stepping', () => {
     const source = readFileSync(
       resolve('src/client/scripts/controller/index.ts'),
       'utf8'
     )
-    const physicsStepIndex = source.indexOf('advancePhysics(now)')
-    const renderThrottleIndex = source.indexOf(
-      'if (!renderScheduler.shouldRender(now))'
-    )
-
-    expect(source).toContain('scene.physicsEnabled = false')
-    expect(source).toContain('_advancePhysicsEngineStep')
-    expect(physicsStepIndex).toBeGreaterThan(-1)
-    expect(renderThrottleIndex).toBeGreaterThan(-1)
-    expect(physicsStepIndex).toBeLessThan(renderThrottleIndex)
-    expect(source).toContain('scene.render()')
+    expect(source).toContain('engine.runRenderLoop(')
+    expect(source).not.toContain('_advancePhysicsEngineStep')
+    expect(source).not.toContain('scene.render()')
   })
 
   it('updates orbiters before any render-fps throttle', () => {
@@ -37,7 +29,7 @@ describe('physics frame-rate independence', () => {
     )
     const orbiterUpdateIndex = source.indexOf('updateOrbiters(deltaSeconds)')
     const renderThrottleIndex = source.indexOf(
-      'if (!renderScheduler.shouldRender(now))'
+      'renderScheduler.shouldRender(now)'
     )
 
     expect(source).not.toContain('scene.onBeforeRenderObservable.add')
@@ -59,7 +51,7 @@ describe('physics frame-rate independence', () => {
       'zone.update(prototype.player.position, !playerActions.isJumping)'
     )
     const renderThrottleIndex = source.indexOf(
-      'if (!renderScheduler.shouldRender(now))'
+      'renderScheduler.shouldRender(now)'
     )
 
     expect(inputUpdateIndex).toBeGreaterThan(-1)
@@ -75,8 +67,8 @@ describe('physics frame-rate independence', () => {
       'utf8'
     )
 
-    expect(source).toContain('const maximumPhysicsSteps = 5')
-    expect(source).toContain('physicsAccumulatorMs = Math.min(')
-    expect(source).toContain('physicsSteps < maximumPhysicsSteps')
+    expect(source).toContain('if (isPaused())')
+    expect(source).toContain('lastInputTime = now')
+    expect(source).toContain('lastOrbiterTime = now')
   })
 })

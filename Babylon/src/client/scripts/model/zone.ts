@@ -152,7 +152,8 @@ function createTitle(
     texture.update()
     const material = new StandardMaterial(`${id}-title-material`, scene)
     material.diffuseTexture = texture
-    material.opacityTexture = texture
+    material.alphaCutOff = 0.01
+    material.useAlphaFromDiffuseTexture = true
     material.disableLighting = true
     material.backFaceCulling = false
     titleMesh.material = material

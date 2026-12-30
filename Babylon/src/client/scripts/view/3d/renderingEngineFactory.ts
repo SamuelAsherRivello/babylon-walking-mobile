@@ -1,4 +1,4 @@
-export type RenderingType = 'WebGPU' | 'WebGL'
+export type RenderingType = 'WebGPU'
 
 export type RenderingFallbackReason =
   | 'unavailable'
@@ -18,16 +18,17 @@ export interface RenderingEngineFactories<
   TWebGPUEngine extends TEngine & InitializableRenderingEngine,
 > {
   createWebGPU(): TWebGPUEngine
-  createWebGL(): TEngine
   warn?(error: unknown): void
 }
 
-export interface RenderingEngineResult<
+export type RenderingEngineResult<
   TEngine extends DisposableRenderingEngine,
-> {
+> = {
   engine: TEngine
   renderingType: RenderingType
-  fallbackReason?: RenderingFallbackReason
+} | {
+  engine: undefined
+  fallbackReason: RenderingFallbackReason
 }
 
 export async function createRenderingEngine<
@@ -39,8 +40,7 @@ export async function createRenderingEngine<
 ): Promise<RenderingEngineResult<TEngine>> {
   if (!webGPUAvailable) {
     return {
-      engine: factories.createWebGL(),
-      renderingType: 'WebGL',
+      engine: undefined,
       fallbackReason: 'unavailable',
     }
   }
@@ -60,8 +60,7 @@ export async function createRenderingEngine<
     factories.warn?.(error)
 
     return {
-      engine: factories.createWebGL(),
-      renderingType: 'WebGL',
+      engine: undefined,
       fallbackReason: 'initialization-failed',
     }
   }

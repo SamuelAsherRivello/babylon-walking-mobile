@@ -190,16 +190,16 @@ export function configureRuntimeCamera(
   camera: ArcRotateCamera,
   player: TransformNode
 ) {
-  camera.setTarget(player)
+  camera.setTarget(player.position)
   camera.lowerRadiusLimit = minimumCameraRadius
   camera.upperRadiusLimit = maximumCameraRadius
-  const keyboardInput = camera.inputs.attached.keyboard
+  const keyboardInput = camera.inputs?.attached.keyboard
 
   if (keyboardInput) {
     camera.inputs.remove(keyboardInput)
   }
 
-  const pointerInput = camera.inputs.attached.pointers as
+  const pointerInput = camera.inputs?.attached.pointers as
     ArcRotateCameraPointersInput | undefined
 
   if (pointerInput) {
@@ -313,6 +313,7 @@ export class RuntimeInputController {
       maxDeltaSeconds
     )
     this.updatePlayer(safeDeltaSeconds)
+    this.camera.setTarget(this.player.position)
     this.updateCamera(safeDeltaSeconds)
     this.pendingKeys.clear()
   }
@@ -392,7 +393,7 @@ export class RuntimeInputController {
     const hasHeldInput = hasAnyKey(this.heldKeys, playerKeyCodes)
     const keys = hasHeldInput ? this.heldKeys : this.pendingKeys
     const keyboardInput = normalizeDirection(getPlayerDirection(keys))
-    const keyboardDirection = this.getScreenRelativeDirection(keyboardInput)
+    const keyboardDirection = keyboardInput
     const analogMotion = this.getAnalogPlayerMotion()
     const direction = analogMotion.intensity > 0
       ? analogMotion.direction
@@ -476,7 +477,7 @@ export class RuntimeInputController {
   }
 
   private getScreenRelativeDirection(input: Vector2): Vector2 {
-    const engine = this.camera.getEngine()
+    const engine = this.camera.getScene().getEngine()
     const viewport = this.camera.viewport.toGlobal(
       engine.getRenderWidth(),
       engine.getRenderHeight()
@@ -484,10 +485,10 @@ export class RuntimeInputController {
     const transform = this.camera.getViewMatrix(true).multiply(
       this.camera.getProjectionMatrix(true)
     )
-    const origin = this.player.getAbsolutePosition()
+    const origin = this.player.position.clone()
     const project = (point: Vector3) => Vector3.Project(
       point,
-      Matrix.IdentityReadOnly,
+      Matrix.Identity(),
       transform,
       viewport
     )

@@ -35,7 +35,7 @@ describe('render diagnostics', () => {
 
   it('uses the selected engine result for diagnostics', () => {
     expect(bootstrapSource).toContain('createRenderingEngine')
-    expect(bootstrapSource).toContain('renderingType')
-    expect(bootstrapSource).toContain('new DebugHud(')
+    expect(bootstrapSource).toContain('engineResult.engine')
+    expect(bootstrapSource).toContain('new TemplateDiagnostics(')
   })
 })

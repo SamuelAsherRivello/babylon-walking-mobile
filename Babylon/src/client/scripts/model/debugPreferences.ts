@@ -36,9 +36,6 @@ export function getDebugInputLabels(preferences: DebugPreferences) {
     `1 = Toggle HUD${changedMarker(
       preferences.hudVisible !== debugPreferenceDefaults.hudVisible
     )}`,
-    `2 = Toggle Inspector${changedMarker(
-      preferences.inspectorOpen !== debugPreferenceDefaults.inspectorOpen
-    )}`,
     `3 = Toggle Antialias${changedMarker(
       preferences.antialias !== debugPreferenceDefaults.antialias
     )}`,

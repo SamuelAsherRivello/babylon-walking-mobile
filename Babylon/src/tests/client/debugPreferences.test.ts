@@ -95,7 +95,6 @@ describe('debugPreferences', () => {
 
     expect(getDebugInputLabels(debugPreferenceDefaults)).toEqual([
       '1 = Toggle HUD',
-      '2 = Toggle Inspector',
       '3 = Toggle Antialias',
       '4 = Toggle Upscaling',
       '5 = Toggle FPS',
@@ -106,7 +105,6 @@ describe('debugPreferences', () => {
     ])
     expect(labels).toEqual([
       '1 = Toggle HUD *',
-      '2 = Toggle Inspector *',
       '3 = Toggle Antialias *',
       '4 = Toggle Upscaling *',
       '5 = Toggle FPS *',

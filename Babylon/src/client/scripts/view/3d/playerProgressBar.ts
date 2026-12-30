@@ -3,9 +3,9 @@ import {
   DynamicTexture,
   MeshBuilder,
   StandardMaterial,
-  TransformNode,
   type AbstractMesh,
-  type Scene
+  type Scene,
+  type TransformNode
 } from '@babylonjs/core'
 
 export type PlayerProgressBarOptions = {
@@ -23,7 +23,7 @@ export class PlayerProgressBar {
   private readonly material: StandardMaterial
   private value = 0
   private readonly options: PlayerProgressBarOptions
-  private readonly fadeObserver: { remove: () => void }
+  private readonly removeFadeObserver: () => void
   private opacity = 0
   private targetOpacity = 0
   private hideDelaySeconds = 0
@@ -42,7 +42,6 @@ export class PlayerProgressBar {
     )
     this.root.parent = player
     this.root.position.y = 1.5
-    this.root.billboardMode = TransformNode.BILLBOARDMODE_ALL
     this.texture = new DynamicTexture(
       'player-progress-texture',
       { width: 256, height: 256 },
@@ -51,15 +50,26 @@ export class PlayerProgressBar {
     )
     this.texture.hasAlpha = true
     this.material = new StandardMaterial('player-progress-material', scene)
-    this.material.emissiveTexture = this.texture
-    this.material.emissiveColor = Color3.Black()
-    this.material.opacityTexture = this.texture
+    this.material.diffuseTexture = this.texture
+    this.material.diffuseColor = Color3.White()
+    this.material.emissiveColor = Color3.White()
+    this.material.alphaCutOff = 0.01
+    this.material.useAlphaFromDiffuseTexture = true
+    this.material.alpha = 0
     this.material.disableLighting = true
     this.material.backFaceCulling = false
     this.root.material = this.material
     this.setValue(options.startValue)
     this.root.isVisible = false
-    this.fadeObserver = scene.onBeforeRenderObservable.add(() => {
+    const fadeObserver = scene.onBeforeRenderObservable.add(() => {
+      const cameraPosition = scene.activeCamera?.globalPosition
+      if (cameraPosition) {
+        const dx = cameraPosition.x - player.position.x
+        const dy = cameraPosition.y - player.position.y - this.root.position.y
+        const dz = cameraPosition.z - player.position.z
+        this.root.rotation.y = Math.atan2(dx, dz) - player.rotation.y
+        this.root.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz))
+      }
       const deltaSeconds = scene.getEngine().getDeltaTime() / 1000
       if (this.hideDelaySeconds > 0) {
         this.hideDelaySeconds = Math.max(
@@ -81,6 +91,9 @@ export class PlayerProgressBar {
         this.root.isVisible = false
       }
     })
+    this.removeFadeObserver = () => {
+      scene.onBeforeRenderObservable.remove(fadeObserver)
+    }
   }
 
   public setValue(value: number): void {
@@ -108,7 +121,7 @@ export class PlayerProgressBar {
   }
 
   public dispose(): void {
-    this.fadeObserver.remove()
+    this.removeFadeObserver()
     this.texture.dispose()
     this.material.dispose()
     this.root.dispose()

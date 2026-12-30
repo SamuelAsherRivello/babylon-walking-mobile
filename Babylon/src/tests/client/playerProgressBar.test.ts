@@ -20,9 +20,10 @@ vi.mock('@babylonjs/core', () => {
     dispose() {}
   }
   class StandardMaterial {
-    emissiveTexture: unknown
-    emissiveColor: unknown
-    opacityTexture: unknown
+    diffuseTexture: unknown
+    diffuseColor: unknown
+    alphaCutOff = 0
+    useAlphaFromDiffuseTexture = false
     disableLighting = false
     backFaceCulling = true
     alpha = 1
@@ -32,7 +33,7 @@ vi.mock('@babylonjs/core', () => {
     static BILLBOARDMODE_ALL = 7
   }
   return {
-    Color3: { Black: () => 'black' },
+    Color3: { White: () => 'white' },
     DynamicTexture,
     MeshBuilder: {
       CreatePlane: () => ({ position: {}, dispose() {} })
@@ -51,7 +52,10 @@ describe('player progress bar', () => {
 
   it('draws the work range as an unlit, colored circular arc', () => {
     const scene = {
-      onBeforeRenderObservable: { add: () => ({ remove() {} }) }
+      onBeforeRenderObservable: {
+        add: () => ({}),
+        remove: () => true
+      }
     } as unknown as Scene
     const bar = new PlayerProgressBar(scene, {} as TransformNode, {
       backgroundColor: '#302a26',
@@ -60,8 +64,9 @@ describe('player progress bar', () => {
       startValue: 10
     })
     const material = (bar as any).material
-    expect(material.emissiveTexture).toBe((bar as any).texture)
-    expect(material.emissiveColor).toBe('black')
+    expect(material.diffuseTexture).toBe((bar as any).texture)
+    expect(material.diffuseColor).toBe('white')
+    expect(material.alphaCutOff).toBeGreaterThan(0)
 
     for (const [value, fraction] of [[10, 0], [15, 0.5], [20, 1]]) {
       mocks.context.arc.mockClear()

@@ -240,6 +240,7 @@ export async function createGameWorld(
   const walkableArea = createWalkableArea(scene, {
     id: 'walkable',
     player: prototype.player,
+    playerClearance: Math.SQRT1_2,
     position: Vector3.Zero(),
     size_x: walkableAreaSize,
     size_z: walkableAreaSize

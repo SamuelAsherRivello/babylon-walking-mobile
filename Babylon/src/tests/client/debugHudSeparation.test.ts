@@ -58,9 +58,9 @@ describe('HUD ownership', () => {
   it('integrates both owners independently', () => {
     const source = readSource('controller/index.ts')
 
-    expect(source).toContain("import { DebugHud } from '../view/2d/debugHud'")
+    expect(source).toContain('new TemplateDiagnostics()')
     expect(source).toContain(
-      "import { ProductionHud } from '../view/2d/productionHud'"
+      "import { ReactProductionHud } from '../view/2d/ReactProductionHud'"
     )
     expect(source).toContain('debugHud.toggle()')
     expect(source).not.toContain('productionHud.toggle()')

@@ -54,7 +54,6 @@ export function createPrototypeCamera(scene: Scene): ArcRotateCamera {
     scene
   )
 
-  camera.setPosition(cameraPosition)
   camera.setTarget(target)
 
   return camera
@@ -131,6 +130,14 @@ export function createPrototypeScene(scene: Scene, baseUrl: string) {
   ambientLight.intensity = 0.35
 
   const shadowGenerator = new ShadowGenerator(shadowMapSize, light)
+  // Lite's directional shadow generator uses its own projection bounds.
+  // Match the light's original range so the bias does not erase small casters.
+  const liteShadow = shadowGenerator as ShadowGenerator & {
+    orthoMinZ: number
+    orthoMaxZ: number
+  }
+  liteShadow.orthoMinZ = light.shadowMinZ
+  liteShadow.orthoMaxZ = light.shadowMaxZ
   shadowGenerator.usePercentageCloserFiltering = true
   shadowGenerator.filteringQuality = ShadowGenerator.QUALITY_MEDIUM
   shadowGenerator.bias = 0.0005

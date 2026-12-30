@@ -29,7 +29,11 @@ import {
 import { BrowserSurface } from "./browser-surface";
 import { aspectRatioPresets, defaultLayout } from "./layout";
 import { Dialog } from "./dialog";
-import { diagnosticsEvent, type GameDiagnostics } from "../diagnostics";
+import {
+  diagnosticsEvent,
+  toggleDiagnosticsEvent,
+  type GameDiagnostics,
+} from "../diagnostics";
 
 const fullscreenStorageKey = "github-repository-template.fullscreen";
 const defaultConfig = Object.freeze({
@@ -90,6 +94,14 @@ export function App({
     setConfig((current) => ({ ...current, orientation }));
   const setHudVisible = (hudVisible: boolean) =>
     setConfig((current) => ({ ...current, hudVisible }));
+  useEffect(() => {
+    const toggle = () => setConfig(current => ({
+      ...current,
+      hudVisible: !current.hudVisible,
+    }));
+    window.addEventListener(toggleDiagnosticsEvent, toggle);
+    return () => window.removeEventListener(toggleDiagnosticsEvent, toggle);
+  }, []);
   const landscape =
     (orientationOverride ?? layout.orientation) === "landscape";
   const portrait = !landscape;
@@ -375,6 +387,9 @@ export function App({
                   </div>
                   <div className="corner-body">
                     FPS: {String(gameDiagnostics.fps ?? 0).padStart(3, "0")}
+                    {gameDiagnostics.targetFPS
+                      ? ` / ${gameDiagnostics.targetFPS}`
+                      : ""}
                   </div>
                   <div id="version" className="corner-body">
                     v{versionNumber}
@@ -468,7 +483,25 @@ export function App({
                     <div>RenderRez: {renderResolution}</div>
                     <div>
                       FPS: {String(gameDiagnostics.fps ?? 0).padStart(3, "0")}
+                      {gameDiagnostics.targetFPS
+                        ? ` / ${gameDiagnostics.targetFPS}`
+                        : ""}
                     </div>
+                    {[
+                      ["3", "Toggle antialiasing"],
+                      ["5", "Change target FPS"],
+                      ["6", "Toggle resolution grid"],
+                    ].map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => window.dispatchEvent(
+                          new KeyboardEvent("keydown", { key }),
+                        )}
+                      >
+                        ({key}) {label}
+                      </button>
+                    ))}
                     <div>v{versionNumber}</div>
                     <div>DPR: {devicePixelRatio.toFixed(2)}</div>
                     <div>

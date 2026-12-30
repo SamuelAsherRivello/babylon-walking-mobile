@@ -138,10 +138,10 @@ function getScreenDirection(camera: ArcRotateCamera, input: Vector2) {
   ).normalize()
 }
 
-function getWorldBasis(camera: ArcRotateCamera) {
+function getWorldBasis(_camera: ArcRotateCamera) {
   return {
-    forward: getScreenDirection(camera, new Vector2(0, 1)),
-    right: getScreenDirection(camera, new Vector2(1, 0))
+    forward: new Vector2(0, 1),
+    right: new Vector2(1, 0)
   }
 }
 
@@ -177,7 +177,7 @@ describe('runtime player input', () => {
     ['KeyW', 'ArrowUp', 'forward', 1],
     ['KeyS', 'ArrowDown', 'forward', -1]
   ] as const)(
-    'maps %s and %s like the virtual controller',
+    'maps %s and %s to the same world direction',
     (letter, arrow, basisName, sign) => {
       const letterHarness = runHeldInput(letter, 0.1, 1)
       const arrowHarness = runHeldInput(arrow, 0.1, 1)
@@ -206,11 +206,11 @@ describe('runtime player input', () => {
     ['KeyD', new Vector2(1, 0)],
     ['ArrowDown', new Vector2(0, -1)],
     ['ArrowLeft', new Vector2(-1, 0)]
-  ])('matches joystick direction for %s after orbit', (key, input) => {
+  ])('keeps %s world-relative after orbit', (key, input) => {
     for (const orbit of [0, Math.PI / 2, Math.PI]) {
       const { camera, controller, player, target } = createHarness()
       camera.alpha += orbit
-      const expected = getScreenDirection(camera, input)
+      const expected = input
       dispatchKey(target, 'keydown', key)
       controller.update(0.01)
       const actual = new Vector2(player.position.x, player.position.z)
@@ -288,13 +288,11 @@ describe('runtime player input', () => {
   )
 
   it('faces a diagonal heading and retains it while slowing down', () => {
-    const { camera, controller, player, target } = createHarness()
+    const { controller, player, target } = createHarness()
     dispatchKey(target, 'keydown', 'KeyW')
     dispatchKey(target, 'keydown', 'KeyD')
     advance(controller, Math.PI / playerTurnSpeed)
-    const targetDirection = getScreenDirection(
-      camera, new Vector2(1, 1)
-    )
+    const targetDirection = new Vector2(1, 1).normalize()
     const targetHeading = Math.atan2(
       targetDirection.x,
       targetDirection.y
@@ -364,9 +362,7 @@ describe('runtime player input', () => {
     diagonal.controller.update(0.1)
     const straightDistance = straight.player.position.length()
     const diagonalDistance = diagonal.player.position.length()
-    const expected = getScreenDirection(
-      diagonal.camera, new Vector2(1, 1)
-    )
+    const expected = new Vector2(1, 1).normalize()
     const displacement = new Vector2(
       diagonal.player.position.x,
       diagonal.player.position.z
@@ -472,26 +468,13 @@ describe('runtime joystick input', () => {
 
   it('uses joystick input until it returns to center', () => {
     const { camera, controller, player, target } = createHarness()
-    const expected = new Vector2(0, 1)
+    const expected = getScreenDirection(camera, new Vector2(0, 1))
     dispatchKey(target, 'keydown', 'KeyA')
     controller.setPlayerAnalogInput(new Vector2(0, 1))
     controller.update(0.1)
 
-    const transform = camera.getViewMatrix(true).multiply(
-      camera.getProjectionMatrix(true)
-    )
-    const viewport = camera.viewport.toGlobal(
-      camera.getEngine().getRenderWidth(),
-      camera.getEngine().getRenderHeight()
-    )
-    const start = Vector3.Project(
-      Vector3.Zero(), Matrix.Identity(), transform, viewport
-    )
-    const end = Vector3.Project(
-      player.position, Matrix.Identity(), transform, viewport
-    )
     const screenDirection = new Vector2(
-      end.x - start.x, start.y - end.y
+      player.position.x, player.position.z
     ).normalize()
     expect(Vector2.Dot(screenDirection, expected)).toBeCloseTo(1)
 
@@ -688,7 +671,7 @@ describe('runtime input lifecycle and camera configuration', () => {
   })
 
   it('tracks the player and removes only default keyboard control', () => {
-    const { camera, player } = createHarness()
+    const { camera, controller, player } = createHarness()
     const pointerInput = camera.inputs.attached.pointers as
       ArcRotateCameraPointersInput
 
@@ -697,14 +680,13 @@ describe('runtime input lifecycle and camera configuration', () => {
     expect(camera.inputs.attached.mousewheel).toBeDefined()
     configureRuntimeCamera(camera, player)
 
-    expect(camera.targetHost).toBe(player)
+    expect(camera.target.asArray()).toEqual(player.position.asArray())
     expect(camera.inputs.attached.keyboard).toBeUndefined()
     expect(pointerInput.buttons).not.toContain(0)
     expect(camera.inputs.attached.mousewheel).toBeDefined()
 
     player.position.set(2, 0.5, -3)
-    player.computeWorldMatrix(true)
-    camera.getViewMatrix(true)
+    controller.update(0)
     expect(camera.getTarget().asArray()).toEqual([2, 0.5, -3])
   })
 

@@ -12,8 +12,8 @@ AI reading guide:
 
 <!-- AI: This introduction defines the project and its target platforms. -->
 
-This demo project uses Babylon.js for a simple walking game that works with
-WebGPU on PC and Mobile.
+This demo uses Babylon Lite for a simple walking game on PC and mobile.
+The game requires WebGPU and does not fall back to WebGL.
 
 <!-- AI: This figure is the primary visual preview of the running game. -->
 
@@ -24,7 +24,7 @@ WebGPU on PC and Mobile.
     width="400px"
   >
   <figcaption>
-    Image 1 - Babylon.js Game Engine - HTML5 + WebGPU
+    Image 1 - Babylon Lite - HTML5 + WebGPU
   </figcaption>
 </figure>
 
@@ -67,6 +67,12 @@ WebGPU not working? See [Troubleshooting](#troubleshooting).
 6. Run `npm start` to launch a local development server.
 7. Run `npm run start:open` to open the app in Microsoft Edge.
 
+Vite prints a Local URL for the PC and a Wi-Fi Network URL for a phone on
+the same network. The network URL can change between runs. WebGPU requires
+a secure context; for Android Chrome testing over the local HTTP server,
+the exact current Wi-Fi origin can be added manually to Chrome's
+`Insecure origins treated as secure` flag. Relaunch Chrome after changing it.
+
 <!-- AI: Keep this release process brief and numbered. -->
 
 ### Release Workflow
@@ -93,7 +99,7 @@ WebGPU not working? See [Troubleshooting](#troubleshooting).
 
 ## Project Overview
 
-This repo demonstrates browser-based game development with Babylon.js,
+This repo demonstrates browser-based game development with Babylon Lite,
 TypeScript, and WebGPU.
 
 <!-- AI: This subsection identifies the primary documentation file. -->
@@ -106,7 +112,7 @@ TypeScript, and WebGPU.
 
 ### Configuration
 
-- `Game Engine`: Babylon.js powers the 3D graphics and gameplay systems.
+- `Game Engine`: Babylon Lite powers the 3D graphics and gameplay systems.
 
 <!-- AI: This subsection maps important repository paths to their roles. -->
 
@@ -114,10 +120,10 @@ TypeScript, and WebGPU.
 
 - `Babylon`: Main project folder.
 - `.github/workflows`: Release-triggered GitHub Pages publishing.
-- `Babylon/public/index.html`: Entry HTML page.
+- `Babylon/index.html`: Entry HTML page.
 - `Babylon/src/client/styles/`: CSS styling.
 - `Babylon/src/client/scripts/`: Client TypeScript logic.
-- `Babylon/src/client/scripts/index.ts`: Main game setup.
+- `Babylon/src/client/scripts/controller/index.ts`: Main game setup.
 - `Babylon/src/tests/client/`: Unit tests.
 
 <!-- AI: This subsection points to dependency and script metadata. -->
@@ -138,14 +144,14 @@ TypeScript, and WebGPU.
 - Visual Studio Code: Source code editor.
 - ESLint extension: Linting support for JavaScript and TypeScript.
 - Error Lens extension: In-editor error and warning highlights.
-- Babylon.js Inspector: Runtime scene inspection.
+- Browser developer tools: Runtime inspection and diagnostics.
 
 <!-- AI: This list summarizes the important installed packages. -->
 
 ### Code Packages
 
-- `@babylonjs/core`: Babylon.js core 3D engine.
-- `@babylonjs/loaders`: Babylon.js asset loaders.
+- `@babylonjs/lite`: WebGPU rendering engine.
+- `@babylonjs/lite-compat`: Babylon.js-shaped interface over Lite.
 - `vite`: JavaScript bundling and local dev server.
 - `typescript`: TypeScript compiler.
 - `eslint`: Linting for TypeScript.

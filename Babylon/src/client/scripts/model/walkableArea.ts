@@ -13,16 +13,10 @@ import {
 export type WalkableAreaOptions = {
   id: string
   player: AbstractMesh
+  playerClearance: number
   position: Vector3
   size_x: number
   size_z: number
-}
-
-function getGroundFootprintClearance(player: AbstractMesh): number {
-  player.computeWorldMatrix(true)
-  const bounds = player.getBoundingInfo().boundingBox
-
-  return Math.hypot(bounds.extendSizeWorld.x, bounds.extendSizeWorld.z)
 }
 
 export class WalkableArea {
@@ -32,9 +26,10 @@ export class WalkableArea {
 
   public constructor(
     public readonly visual: GroundAreaVisual,
-    private readonly player: AbstractMesh
+    private readonly player: AbstractMesh,
+    playerClearance: number
   ) {
-    this.playerClearance = getGroundFootprintClearance(player)
+    this.playerClearance = playerClearance
     this.maximumOffsetX = visual.size_x / 2 - this.playerClearance
     this.maximumOffsetZ = visual.size_z / 2 - this.playerClearance
 
@@ -99,5 +94,5 @@ export function createWalkableArea(
     size_z: options.size_z
   })
 
-  return new WalkableArea(visual, options.player)
+  return new WalkableArea(visual, options.player, options.playerClearance)
 }
