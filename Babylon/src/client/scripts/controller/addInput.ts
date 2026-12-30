@@ -9,6 +9,7 @@ type InputActions = {
   onInspector?: (inspectorOpen: boolean) => void
   onAntialiasing?: () => void
   onUpscaling?: () => void
+  onRenderScale?: () => void
   onFramerate?: () => void
   onGrid?: () => void
   onRestart?: () => void
@@ -46,6 +47,11 @@ export function addInput(
     console.log(`Clicked at: (${x}, ${y})`)
     actions.onClick?.()
   })
+
+  const cycleRenderScale = () => {
+    actions.onRenderScale?.()
+  }
+  window.addEventListener('cycle-render-scale', cycleRenderScale)
 
   window.addEventListener('keydown', async ({ code, key }) => {
     const shortcut = code === 'KeyF' ? 'f' : key.toLowerCase()
@@ -143,6 +149,9 @@ export function addInput(
   }
 
   return {
+    dispose: () => {
+      window.removeEventListener('cycle-render-scale', cycleRenderScale)
+    },
     setInspectorOpen: async (inspectorOpen: boolean) => {
       await setInspectorOpen?.(inspectorOpen)
     }

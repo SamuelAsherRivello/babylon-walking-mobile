@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  This is a browser game built with strict TypeScript, Vite, and Babylon.js.
+  This is a browser game built with strict TypeScript, Vite, and Babylon Lite.
 
   Game structure:
   - The game has levels.
@@ -15,10 +15,9 @@ context: |
   - Up means increasing world Z, and down means decreasing world Z.
   - Unless a requirement explicitly says otherwise, directional gameplay
     language refers to these fixed world axes, not to the current camera view.
-  - Player input must preserve this mapping: right moves toward positive X,
-    left toward negative X, up toward positive Z, and down toward negative Z.
-  - Camera position, camera orbit, and camera rotation must not silently remap
-    world-relative player input.
+  - Keyboard movement uses these fixed world axes. Virtual joystick movement
+    follows screen directions, including diagonals, as the camera turns.
+  - Camera changes must not silently remap world-relative keyboard input.
   - Camera direction, light direction, shadow direction, and a rendered
     object's local facing direction are separate coordinate concerns. A change
     to one must not imply a change to another without an explicit requirement.
@@ -26,18 +25,18 @@ context: |
   Runtime targets:
   - Target current Chrome, Edge, Firefox, Safari, Android Chrome, and iOS
     Safari.
-  - Prefer Babylon.js WebGPU. Fall back gracefully to Babylon.js WebGL when
+  - Use Babylon Lite with WebGPU only. Show an unsupported message when
     WebGPU is unavailable or initialization fails.
-  - Support desktop browsers and portrait-oriented mobile browsers.
+  - Support desktop and mobile browsers in portrait and landscape.
   - Mobile interactions must use touch controls and must not require hover.
   - Keep the canvas and UI correct when the browser viewport resizes.
 
   Toolset guardrails:
   - Use the dependencies already declared in Babylon/package.json.
-  - The approved runtime toolset is Babylon.js core, GUI, Havok, Inspector,
-    loaders, materials, post-processes, procedural textures, and serializers.
-  - The approved development toolset is TypeScript, Vite, Vitest, ESLint,
-    vite-plugin-static-copy, and the Babylon.js Editor CLI.
+  - The runtime toolset includes Babylon Lite, its compatibility layer,
+    Havok where applicable, and the template's React shell.
+  - The development toolset includes TypeScript, Vite, Vitest, ESLint,
+    vite-plugin-static-copy, and the template's React build integration.
   - Do not add a package, framework, UI library, renderer, or build tool unless
     its OpenSpec proposal explains why the approved toolset is insufficient
     and the user explicitly approves the dependency.
@@ -56,7 +55,7 @@ context: |
 
 rules:
   proposal:
-    - State effects on desktop, portrait mobile, WebGPU, and WebGL fallback.
+    - State effects on desktop, mobile, WebGPU, and unsupported browsers.
     - Justify any proposed dependency outside the approved toolset.
   design:
     - Describe touch behavior and viewport-resize behavior when affected.
@@ -69,6 +68,6 @@ rules:
 operations:
   apply:
     guidance:
-      - Preserve WebGPU-first startup and the working WebGL fallback.
-      - Verify affected behavior on desktop and portrait mobile viewports.
+      - Preserve WebGPU-only startup and clear unsupported-browser behavior.
+      - Verify affected behavior on desktop and both mobile orientations.
       - Follow the referenced lightweight TypeScript template for new files.

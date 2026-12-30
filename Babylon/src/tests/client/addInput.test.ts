@@ -103,6 +103,25 @@ describe('addInput canvas click', () => {
     expect(actions.onRestart).toHaveBeenCalledOnce()
   })
 
+  it('cycles render scale when the template requests it', () => {
+    const canvas = new FakeCanvas()
+    const windowTarget = new EventTarget()
+    const onRenderScale = vi.fn()
+    vi.stubGlobal('window', windowTarget)
+
+    const input = addInput(
+      canvas as unknown as HTMLCanvasElement,
+      {} as Scene,
+      { onRenderScale }
+    )
+    windowTarget.dispatchEvent(new Event('cycle-render-scale'))
+
+    expect(onRenderScale).toHaveBeenCalledOnce()
+    input.dispose()
+    windowTarget.dispatchEvent(new Event('cycle-render-scale'))
+    expect(onRenderScale).toHaveBeenCalledOnce()
+  })
+
   it('does not own C or V gameplay action shortcuts', () => {
     const canvas = new FakeCanvas()
     const windowTarget = new EventTarget()

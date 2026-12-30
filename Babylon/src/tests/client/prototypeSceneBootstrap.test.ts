@@ -198,7 +198,7 @@ describe('prototype scene bootstrap', () => {
     expect(source).toContain("'Next Level?'")
     expect(source).toContain("'Game Complete'")
     expect(source).toContain("'Restart Game?'")
-    expect(source).toContain("label: 'OK'")
+    expect(source).toContain("label: 'Continue (V)'")
     expect(source).toContain('progression.advance()')
     expect(source).toContain('startActiveLevel()')
     expect(source).toContain('productionHud.setLevel(')

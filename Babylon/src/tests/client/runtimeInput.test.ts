@@ -126,16 +126,23 @@ function advance(
   }
 }
 
-function getViewBasis(camera: ArcRotateCamera) {
-  camera.getViewMatrix(true)
-  const target = camera.getTarget()
-  const forward = new Vector2(
-    target.x - camera.position.x,
-    target.z - camera.position.z
+function getScreenDirection(camera: ArcRotateCamera, input: Vector2) {
+  const reference = createHarness()
+  reference.camera.alpha = camera.alpha
+  reference.camera.beta = camera.beta
+  reference.controller.setPlayerAnalogInput(input)
+  reference.controller.update(0.01)
+  return new Vector2(
+    reference.player.position.x,
+    reference.player.position.z
   ).normalize()
-  const right = new Vector2(forward.y, -forward.x)
+}
 
-  return { forward, right }
+function getWorldBasis(camera: ArcRotateCamera) {
+  return {
+    forward: getScreenDirection(camera, new Vector2(0, 1)),
+    right: getScreenDirection(camera, new Vector2(1, 0))
+  }
 }
 
 function angularDistance(first: number, second: number) {
@@ -170,11 +177,11 @@ describe('runtime player input', () => {
     ['KeyW', 'ArrowUp', 'forward', 1],
     ['KeyS', 'ArrowDown', 'forward', -1]
   ] as const)(
-    'maps %s and %s through the current camera view',
+    'maps %s and %s like the virtual controller',
     (letter, arrow, basisName, sign) => {
       const letterHarness = runHeldInput(letter, 0.1, 1)
       const arrowHarness = runHeldInput(arrow, 0.1, 1)
-      const expected = getViewBasis(letterHarness.camera)[basisName]
+      const expected = getWorldBasis(letterHarness.camera)[basisName]
         .scale(sign)
       const letterDirection = new Vector2(
         letterHarness.player.position.x,
@@ -193,22 +200,23 @@ describe('runtime player input', () => {
     }
   )
 
-  it('moves Up exactly like a full joystick at twelve oclock', () => {
-    const keyboard = createHarness()
-    const joystick = createHarness()
-    keyboard.camera.alpha += Math.PI / 2
-    joystick.camera.alpha += Math.PI / 2
-
-    dispatchKey(keyboard.target, 'keydown', 'ArrowUp')
-    joystick.controller.setPlayerAnalogInput(new Vector2(0, 1))
-    keyboard.controller.update(0.1)
-    joystick.controller.update(0.1)
-
-    expect(keyboard.player.position).toEqual(joystick.player.position)
-    expect(keyboard.player.rotation.y).toBe(joystick.player.rotation.y)
-    expect(keyboard.controller.playerSpeed).toBe(
-      joystick.controller.playerSpeed
-    )
+  it.each([
+    ['KeyW', new Vector2(0, 1)],
+    ['ArrowUp', new Vector2(0, 1)],
+    ['KeyD', new Vector2(1, 0)],
+    ['ArrowDown', new Vector2(0, -1)],
+    ['ArrowLeft', new Vector2(-1, 0)]
+  ])('matches joystick direction for %s after orbit', (key, input) => {
+    for (const orbit of [0, Math.PI / 2, Math.PI]) {
+      const { camera, controller, player, target } = createHarness()
+      camera.alpha += orbit
+      const expected = getScreenDirection(camera, input)
+      dispatchKey(target, 'keydown', key)
+      controller.update(0.01)
+      const actual = new Vector2(player.position.x, player.position.z)
+        .normalize()
+      expect(Vector2.Dot(actual, expected)).toBeCloseTo(1)
+    }
   })
 
   it('turns over several frames toward a new travel heading', () => {
@@ -217,7 +225,7 @@ describe('runtime player input', () => {
     advance(controller, Math.PI / playerTurnSpeed)
     dispatchKey(target, 'keyup', 'KeyW')
     dispatchKey(target, 'keydown', 'KeyD')
-    const targetDirection = getViewBasis(camera).right
+    const targetDirection = getWorldBasis(camera).right
     const targetHeading = Math.atan2(
       targetDirection.x,
       targetDirection.y
@@ -258,7 +266,7 @@ describe('runtime player input', () => {
       advance(controller, Math.PI / playerTurnSpeed)
       dispatchKey(target, 'keyup', firstCode)
       dispatchKey(target, 'keydown', secondCode)
-      const targetDirection = getViewBasis(camera)[basisName]
+      const targetDirection = getWorldBasis(camera)[basisName]
         .scale(sign)
       const targetHeading = Math.atan2(
         targetDirection.x,
@@ -283,9 +291,10 @@ describe('runtime player input', () => {
     const { camera, controller, player, target } = createHarness()
     dispatchKey(target, 'keydown', 'KeyW')
     dispatchKey(target, 'keydown', 'KeyD')
-    advance(controller, Math.PI / 2 / playerTurnSpeed)
-    const basis = getViewBasis(camera)
-    const targetDirection = basis.forward.add(basis.right).normalize()
+    advance(controller, Math.PI / playerTurnSpeed)
+    const targetDirection = getScreenDirection(
+      camera, new Vector2(1, 1)
+    )
     const targetHeading = Math.atan2(
       targetDirection.x,
       targetDirection.y
@@ -302,7 +311,7 @@ describe('runtime player input', () => {
 
   it('moves on a tap that ends before the next update', () => {
     const { camera, controller, player, target } = createHarness()
-    const expected = getViewBasis(camera).forward
+    const expected = getWorldBasis(camera).forward
 
     dispatchKey(target, 'keydown', 'KeyW')
     dispatchKey(target, 'keyup', 'KeyW')
@@ -320,7 +329,7 @@ describe('runtime player input', () => {
 
   it('accelerates while held and decelerates after release', () => {
     const { camera, controller, player, target } = createHarness()
-    const expected = getViewBasis(camera).forward
+    const expected = getWorldBasis(camera).forward
 
     dispatchKey(target, 'keydown', 'KeyW')
     advance(controller, playerMotionTuning.accelerationSeconds)
@@ -355,8 +364,9 @@ describe('runtime player input', () => {
     diagonal.controller.update(0.1)
     const straightDistance = straight.player.position.length()
     const diagonalDistance = diagonal.player.position.length()
-    const basis = getViewBasis(diagonal.camera)
-    const expected = basis.forward.add(basis.right).normalize()
+    const expected = getScreenDirection(
+      diagonal.camera, new Vector2(1, 1)
+    )
     const displacement = new Vector2(
       diagonal.player.position.x,
       diagonal.player.position.z
@@ -389,111 +399,42 @@ describe('runtime player input', () => {
 })
 
 describe('runtime joystick input', () => {
-  it('projects twelve oclock toward the top of the game view', () => {
-    const { camera, controller, engine, player, scene } = createHarness()
-    scene.activeCamera = camera
-    scene.render()
-    const viewport = camera.viewport.toGlobal(
-      engine.getRenderWidth(),
-      engine.getRenderHeight()
-    )
-    const start = Vector3.Project(
-      player.position,
-      Matrix.Identity(),
-      scene.getTransformMatrix(),
-      viewport
-    )
-
-    controller.setPlayerAnalogInput(new Vector2(0, 1))
-    controller.update(0.1)
-    scene.render()
-    const end = Vector3.Project(
-      player.position,
-      Matrix.Identity(),
-      scene.getTransformMatrix(),
-      viewport
-    )
-
-    expect(end.y).toBeLessThan(start.y)
-    expect(Math.abs(end.x - start.x)).toBeLessThan(
-      Math.abs(end.y - start.y)
-    )
-  })
-
   it.each([
-    ['three', new Vector2(1, 0), 1],
-    ['nine', new Vector2(-1, 0), -1]
-  ] as const)(
-    'projects %s oclock toward the matching side of the game view',
-    (_clock, input, sign) => {
-      const { camera, controller, engine, player, scene } =
-        createHarness()
-      scene.activeCamera = camera
-      scene.render()
-      const viewport = camera.viewport.toGlobal(
-        engine.getRenderWidth(),
-        engine.getRenderHeight()
-      )
-      const start = Vector3.Project(
-        player.position,
-        Matrix.Identity(),
-        scene.getTransformMatrix(),
-        viewport
-      )
+    ['up', new Vector2(0, 1)],
+    ['right', new Vector2(1, 0)],
+    ['down', new Vector2(0, -1)],
+    ['left', new Vector2(-1, 0)],
+    ['lower right', new Vector2(1, -1).normalize()],
+    ['upper left', new Vector2(-1, 1).normalize()]
+  ])(
+    'moves %s on screen before and after camera orbit',
+    (_label, direction) => {
+      for (const orbit of [0, Math.PI / 2, Math.PI]) {
+        const { camera, controller, engine, player } = createHarness()
+        camera.alpha += orbit
+        const transform = camera.getViewMatrix(true).multiply(
+          camera.getProjectionMatrix(true)
+        )
+        const viewport = camera.viewport.toGlobal(
+          engine.getRenderWidth(),
+          engine.getRenderHeight()
+        )
+        const project = (position: Vector3) => Vector3.Project(
+          position, Matrix.Identity(), transform, viewport
+        )
+        const before = project(player.position)
+        controller.setPlayerAnalogInput(direction)
+        controller.update(0.01)
+        const after = project(player.position)
+        const actual = new Vector2(
+          after.x - before.x,
+          before.y - after.y
+        ).normalize()
 
-      controller.setPlayerAnalogInput(input)
-      controller.update(0.1)
-      scene.render()
-      const end = Vector3.Project(
-        player.position,
-        Matrix.Identity(),
-        scene.getTransformMatrix(),
-        viewport
-      )
-
-      expect(Math.sign(end.x - start.x)).toBe(sign)
-      expect(Math.abs(end.y - start.y)).toBeLessThan(
-        Math.abs(end.x - start.x)
-      )
+        expect(Vector2.Dot(actual, direction)).toBeGreaterThan(0.999)
+      }
     }
   )
-
-  it.each([
-    ['twelve', new Vector2(0, 1), 'forward', 1],
-    ['three', new Vector2(1, 0), 'right', 1],
-    ['six', new Vector2(0, -1), 'forward', -1],
-    ['nine', new Vector2(-1, 0), 'right', -1]
-  ] as const)(
-    'maps %s oclock through the current camera view',
-    (_clock, stick, basisName, sign) => {
-      const { camera, controller, player } = createHarness()
-      const basis = getViewBasis(camera)[basisName].scale(sign)
-
-      controller.setPlayerAnalogInput(stick)
-      controller.update(0.1)
-
-      const displacement = new Vector2(
-        player.position.x,
-        player.position.z
-      ).normalize()
-      expect(Vector2.Dot(displacement, basis)).toBeCloseTo(1)
-    }
-  )
-
-  it('uses the latest camera orientation for twelve oclock', () => {
-    const { camera, controller, player } = createHarness()
-    camera.alpha += Math.PI / 2
-    const expected = getViewBasis(camera).forward
-
-    controller.setPlayerAnalogInput(new Vector2(0, 1))
-    controller.update(0.1)
-
-    const displacement = new Vector2(
-      player.position.x,
-      player.position.z
-    ).normalize()
-    expect(Vector2.Dot(displacement, expected)).toBeCloseTo(1)
-  })
 
   it('applies a dead zone and proportional intensity', () => {
     const deadZone = createHarness()
@@ -531,20 +472,32 @@ describe('runtime joystick input', () => {
 
   it('uses joystick input until it returns to center', () => {
     const { camera, controller, player, target } = createHarness()
-    const expected = getViewBasis(camera).forward
+    const expected = new Vector2(0, 1)
     dispatchKey(target, 'keydown', 'KeyA')
     controller.setPlayerAnalogInput(new Vector2(0, 1))
     controller.update(0.1)
 
-    const joystickDisplacement = new Vector2(
-      player.position.x,
-      player.position.z
+    const transform = camera.getViewMatrix(true).multiply(
+      camera.getProjectionMatrix(true)
+    )
+    const viewport = camera.viewport.toGlobal(
+      camera.getEngine().getRenderWidth(),
+      camera.getEngine().getRenderHeight()
+    )
+    const start = Vector3.Project(
+      Vector3.Zero(), Matrix.Identity(), transform, viewport
+    )
+    const end = Vector3.Project(
+      player.position, Matrix.Identity(), transform, viewport
+    )
+    const screenDirection = new Vector2(
+      end.x - start.x, start.y - end.y
     ).normalize()
-    expect(Vector2.Dot(joystickDisplacement, expected)).toBeCloseTo(1)
+    expect(Vector2.Dot(screenDirection, expected)).toBeCloseTo(1)
 
     controller.setPlayerAnalogInput(Vector2.Zero())
     const releasePosition = player.position.clone()
-    const keyboardDirection = getViewBasis(camera).right.scale(-1)
+    const keyboardDirection = getWorldBasis(camera).right.scale(-1)
     controller.update(0.1)
     const releaseDisplacement = new Vector2(
       player.position.x - releasePosition.x,
@@ -626,7 +579,7 @@ describe('runtime camera input', () => {
   it('moves the player and camera simultaneously', () => {
     const { camera, controller, player, target } = createHarness()
     const alpha = camera.alpha
-    const expected = getViewBasis(camera).forward
+    const expected = getWorldBasis(camera).forward
     dispatchKey(target, 'keydown', 'KeyW')
     dispatchKey(target, 'keydown', 'KeyJ')
     controller.update(0.1)

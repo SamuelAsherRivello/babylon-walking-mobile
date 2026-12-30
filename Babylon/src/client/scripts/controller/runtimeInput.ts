@@ -1,7 +1,9 @@
 import {
   ArcRotateCamera,
+  Matrix,
   TransformNode,
-  Vector2
+  Vector2,
+  Vector3
 } from '@babylonjs/core'
 import type { ArcRotateCameraPointersInput } from
   '@babylonjs/core/Cameras/Inputs/arcRotateCameraPointersInput'
@@ -390,9 +392,7 @@ export class RuntimeInputController {
     const hasHeldInput = hasAnyKey(this.heldKeys, playerKeyCodes)
     const keys = hasHeldInput ? this.heldKeys : this.pendingKeys
     const keyboardInput = normalizeDirection(getPlayerDirection(keys))
-    const keyboardDirection = this.getViewRelativePlayerDirection(
-      keyboardInput
-    )
+    const keyboardDirection = this.getScreenRelativeDirection(keyboardInput)
     const analogMotion = this.getAnalogPlayerMotion()
     const direction = analogMotion.intensity > 0
       ? analogMotion.direction
@@ -465,9 +465,7 @@ export class RuntimeInputController {
     }
 
     const stickDirection = this.analogPlayerInput.scale(1 / rawLength)
-    const direction = this.getViewRelativePlayerDirection(
-      stickDirection
-    )
+    const direction = this.getScreenRelativeDirection(stickDirection)
     const intensity = Math.min(
       (rawLength - playerAnalogDeadZone) /
         (1 - playerAnalogDeadZone),
@@ -477,30 +475,41 @@ export class RuntimeInputController {
     return { direction, intensity }
   }
 
-  private getViewRelativePlayerDirection(viewDirection: Vector2) {
-    if (viewDirection.lengthSquared() <= Number.EPSILON) {
+  private getScreenRelativeDirection(input: Vector2): Vector2 {
+    const engine = this.camera.getEngine()
+    const viewport = this.camera.viewport.toGlobal(
+      engine.getRenderWidth(),
+      engine.getRenderHeight()
+    )
+    const transform = this.camera.getViewMatrix(true).multiply(
+      this.camera.getProjectionMatrix(true)
+    )
+    const origin = this.player.getAbsolutePosition()
+    const project = (point: Vector3) => Vector3.Project(
+      point,
+      Matrix.IdentityReadOnly,
+      transform,
+      viewport
+    )
+    const center = project(origin)
+    const alongX = project(origin.add(new Vector3(0.01, 0, 0)))
+    const alongZ = project(origin.add(new Vector3(0, 0, 0.01)))
+    const xx = alongX.x - center.x
+    const xy = alongX.y - center.y
+    const zx = alongZ.x - center.x
+    const zy = alongZ.y - center.y
+    const determinant = xx * zy - zx * xy
+
+    if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-9) {
       return Vector2.Zero()
     }
 
-    this.camera.getViewMatrix(true)
-    const target = this.camera.getTarget()
-    const forward = new Vector2(
-      target.x - this.camera.position.x,
-      target.z - this.camera.position.z
-    )
-
-    if (forward.lengthSquared() <= Number.EPSILON) {
-      forward.set(0, 1)
-    } else {
-      forward.normalize()
-    }
-
-    const right = new Vector2(forward.y, -forward.x)
-    const direction = right.scale(viewDirection.x).addInPlace(
-      forward.scale(viewDirection.y)
-    )
-    normalizeDirection(direction)
-
-    return direction
+    const screenX = input.x
+    const screenY = -input.y
+    return normalizeDirection(new Vector2(
+      (screenX * zy - zx * screenY) / determinant,
+      (xx * screenY - screenX * xy) / determinant
+    ))
   }
+
 }

@@ -1,5 +1,6 @@
 import {
   Color3,
+  DynamicTexture,
   LinesMesh,
   Mesh,
   MeshBuilder,
@@ -9,10 +10,6 @@ import {
   Vector3,
   type Scene
 } from '@babylonjs/core'
-import {
-  AdvancedDynamicTexture,
-  TextBlock
-} from '@babylonjs/gui'
 import {
   createGroundAreaVisual,
   type GroundAreaVisual
@@ -127,23 +124,38 @@ function createTitle(
   titleMesh.isPickable = false
   titleMesh.receiveShadows = false
 
-  const text = new TextBlock(`${id}-zone-title-text`, title)
-  text.color = Color3.Black().toHexString()
-  text.fontSize = 72 * visualScale
-  text.fontWeight = '700'
-  let texture: AdvancedDynamicTexture | null = null
+  const text = {
+    text: title,
+    color: Color3.Black().toHexString(),
+    fontSize: `${72 * visualScale}px`,
+    fontWeight: '700'
+  }
+  let texture: DynamicTexture | null = null
 
   if (
     typeof document !== 'undefined' ||
     typeof OffscreenCanvas !== 'undefined'
   ) {
-    texture = AdvancedDynamicTexture.CreateForMesh(
-      titleMesh,
-      Math.round(512 * visualScale),
-      Math.round(128 * visualScale),
-      false
-    )
-    texture.addControl(text)
+    texture = new DynamicTexture(`${id}-title`, {
+      width: Math.round(512 * visualScale),
+      height: Math.round(128 * visualScale)
+    }, scene, false)
+    const context = texture.getContext() as CanvasRenderingContext2D
+    const size = texture.getSize()
+    context.clearRect(0, 0, size.width, size.height)
+    context.fillStyle = text.color
+    context.font = `bold ${text.fontSize} Arial`
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.fillText(title, size.width / 2, size.height / 2)
+    texture.hasAlpha = true
+    texture.update()
+    const material = new StandardMaterial(`${id}-title-material`, scene)
+    material.diffuseTexture = texture
+    material.opacityTexture = texture
+    material.disableLighting = true
+    material.backFaceCulling = false
+    titleMesh.material = material
   }
 
   return {
@@ -173,8 +185,13 @@ export class WorldZone {
     public readonly fillMaterial: StandardMaterial,
     public readonly borderSegments: LinesMesh[],
     public readonly titleMesh: Mesh,
-    public readonly titleText: TextBlock,
-    private readonly titleTexture: AdvancedDynamicTexture | null,
+    public readonly titleText: {
+      text: string
+      color: string
+      fontSize: string
+      fontWeight: string
+    },
+    private readonly titleTexture: DynamicTexture | null,
     private readonly visual: GroundAreaVisual
   ) {}
 
@@ -230,6 +247,7 @@ export class WorldZone {
   public dispose(): void {
     this.onEnteredObservable.clear()
     this.onExitedObservable.clear()
+    this.titleMesh.material?.dispose()
     this.titleTexture?.dispose()
     this.visual.dispose()
   }

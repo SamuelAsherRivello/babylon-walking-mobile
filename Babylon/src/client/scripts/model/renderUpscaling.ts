@@ -1,6 +1,6 @@
 export const upscalingModes = ['Off', '2x', '4x'] as const
 
-export type UpscalingMode = (typeof upscalingModes)[number]
+export type UpscalingMode = (typeof upscalingModes)[number] | 'Double'
 
 export type RenderResolution = {
   width: number
@@ -18,6 +18,7 @@ export type RenderResolutionSnapshot = {
 }
 
 export interface RenderResolutionEngine {
+  getCaps?(): { maxTextureSize: number }
   getHardwareScalingLevel(): number
   setHardwareScalingLevel(level: number): void
   getRenderWidth(): number
@@ -26,20 +27,29 @@ export interface RenderResolutionEngine {
 }
 
 export function isUpscalingMode(value: unknown): value is UpscalingMode {
-  return upscalingModes.includes(value as UpscalingMode)
+  return value === 'Double' ||
+    upscalingModes.includes(value as (typeof upscalingModes)[number])
 }
 
 export function getUpscalingFactor(mode: UpscalingMode): number {
+  if (mode === 'Double') return 0.5
   return mode === 'Off' ? 1 : Number.parseInt(mode, 10)
 }
 
 export function cycleUpscalingMode(
   mode: UpscalingMode
 ): UpscalingMode {
-  const currentIndex = upscalingModes.indexOf(mode)
+  const currentIndex = upscalingModes.indexOf(
+    mode as (typeof upscalingModes)[number]
+  )
   const nextIndex = (currentIndex + 1) % upscalingModes.length
 
   return upscalingModes[nextIndex]
+}
+
+export function cycleTemplateRenderScale(mode: UpscalingMode): UpscalingMode {
+  const modes: readonly UpscalingMode[] = ['4x', '2x', 'Off', 'Double']
+  return modes[(modes.indexOf(mode) + 1) % modes.length]
 }
 
 function normalizeDimension(value: number): number {
@@ -70,8 +80,14 @@ export class RenderResolutionController {
     const nativeScale = this.adaptToDeviceRatio
       ? 1 / devicePixelRatio
       : 1
-    const hardwareScalingLevel =
-      nativeScale * getUpscalingFactor(mode)
+    const maximumTextureSize = this.engine.getCaps?.().maxTextureSize
+    const minimumScalingLevel = maximumTextureSize && maximumTextureSize > 0
+      ? Math.max(width, height) / maximumTextureSize
+      : 0
+    const hardwareScalingLevel = Math.max(
+      nativeScale * getUpscalingFactor(mode),
+      minimumScalingLevel
+    )
     const signature = [
       width,
       height,

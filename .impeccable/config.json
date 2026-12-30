@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-12-29T14:57:22.941Z",
+        "reason": "Existing production HUD uses Arial; preserve its established appearance."
+      }
+    ]
+  }
+}

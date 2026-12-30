@@ -280,7 +280,7 @@ export class ProductionHud {
 
     const versionText = createText(
       'ReleaseVersion',
-      downloadSize ? `${version} ${downloadSize}` : version,
+      downloadSize ? `${version} - ${downloadSize}` : version,
       PRODUCTION_LABEL_HEIGHT,
       VERSION_FONT_SIZE
     )

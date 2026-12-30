@@ -5,9 +5,8 @@ import '../../styles/index.css'
 import { addInput } from './addInput'
 import { AddOrbiter } from './addOrbiter'
 import { addPostProcess } from '../view/3d/addPostProcess'
-import { DebugHud } from '../view/2d/debugHud'
+import { TemplateDiagnostics } from '../../../template/diagnostics'
 import {
-  applyGameCanvasLayout,
   calculateGameCanvasLayout,
   portraitMobileMediaQuery
 } from '../model/gameViewport'
@@ -15,7 +14,6 @@ import { createGameplayActions } from './gameplayActions'
 import {
   debugPreferenceDefaults,
   getDebugInputLabels,
-  mobileDebugInputLabels,
   readDebugPreferences,
   resetDebugPreferences,
   setMobileModePreference,
@@ -31,7 +29,7 @@ import {
 import { OrbiterModel } from '../model/orbiterModel'
 import { Orbiter } from '../view/3d/orbiter'
 import { PlayerActionController } from './playerActions'
-import { ProductionHud } from '../view/2d/productionHud'
+import { ReactProductionHud } from '../view/2d/ReactProductionHud'
 import { readProductionUiViewport } from '../view/2d/productionHudLayout'
 import { createInventorySlots } from '../model/productionHudModel'
 import { createPrototypeCamera } from '../view/3d/prototypeScene'
@@ -44,13 +42,13 @@ import {
 import { createPreloader } from '../view/2d/preloader'
 import {
   RenderResolutionController,
+  cycleTemplateRenderScale,
   cycleUpscalingMode,
   type RenderViewport
 } from '../model/renderUpscaling'
 import {
   RuntimeInputController,
-  configureRuntimeCamera,
-  runtimeInputLabels
+  configureRuntimeCamera
 } from './runtimeInput'
 import { SoundManager } from '../view/3d/soundManager'
 import { ThreeFingerTapController } from './threeFingerTap'
@@ -63,7 +61,10 @@ const backgroundMusicEnabled = false
 const backgroundMusicVolume = 0.15
 const clickSoundVolume = 0.35
 
-async function main() {
+export async function startGame(
+  target: HTMLElement,
+  isPaused: () => boolean = () => false
+) {
   const preloader = createPreloader(document)
   preloader.setStatus('Loading game data...')
   const releaseMetadata = await loadReleaseMetadata(
@@ -71,7 +72,7 @@ async function main() {
   )
   const releaseVersion = releaseMetadata.releaseVersion
   const canvas = document.createElement('canvas')
-  document.body.append(canvas)
+  target.append(canvas)
   const portraitMobileMedia = window.matchMedia(
     portraitMobileMediaQuery
   )
@@ -86,11 +87,7 @@ async function main() {
       currentUiViewport,
       portraitMobileMedia.matches
     )
-    applyGameCanvasLayout(
-      canvas,
-      canvasLayout,
-      portraitMobileMedia.matches
-    )
+    void canvasLayout
   }
   updateCanvasPresentation()
 
@@ -139,7 +136,7 @@ async function main() {
 
   let engine: BABYLON.Engine | BABYLON.WebGPUEngine
   let scene: BABYLON.Scene
-  let debugHud: DebugHud
+  let debugHud: TemplateDiagnostics
   let AddOrbiterClass = AddOrbiter
   const orbiters: Orbiter[] = []
   const origin = BABYLON.Vector3.Zero()
@@ -165,8 +162,6 @@ async function main() {
     )
     debugHud.setShortcuts(getDebugInputLabels(debugPreferences))
   }
-  const debugInputLabels = getDebugInputLabels(debugPreferences)
-
   const engineResult = await createRenderingEngine<
     BABYLON.Engine | BABYLON.WebGPUEngine,
     BABYLON.WebGPUEngine
@@ -214,15 +209,8 @@ async function main() {
   )
   scene = new BABYLON.Scene(engine)
   preloader.setStatus('Building the world...')
-  debugHud = new DebugHud(
-    configuration,
-    engineResult.renderingType,
-    debugInputLabels,
-    initialRenderingResolution,
-    runtimeInputLabels,
-    mobileDebugInputLabels,
-    storage
-  )
+  debugHud = new TemplateDiagnostics()
+  debugHud.setRenderingResolution(initialRenderingResolution)
 
   if (engineResult.renderingType === 'WebGL') {
     const info = document.createElement('div')
@@ -341,12 +329,13 @@ async function main() {
       definition.quests.map(quest => quest.inventorySlotCount)
     )
   )
-  const productionHud = new ProductionHud(
+  const productionHud = new ReactProductionHud(
     scene,
     progression.activeLevelDefinition.name,
     releaseVersion,
     maximumInventorySlotCount,
-    releaseMetadata.downloadSize
+    releaseMetadata.downloadSize,
+    target
   )
   const virtualController = productionHud.addVirtualController({
     actions: gameplayActions,
@@ -359,15 +348,8 @@ async function main() {
   })
   updateProductionUiLayout = () => {
     const canvasRect = canvas.getBoundingClientRect()
-    productionHud.updateLayout(
-      {
-        height: canvasRect.height,
-        left: canvasRect.left,
-        top: canvasRect.top,
-        width: canvasRect.width
-      },
-      currentUiViewport
-    )
+    void canvasRect
+    productionHud.updateLayout()
   }
   updateProductionUiLayout()
   const score = 0
@@ -375,6 +357,16 @@ async function main() {
     `${import.meta.env.BASE_URL}assets/images/inventory/apple.png`
   const apple = { imageUrl: appleUrl }
   let isCompletionActionPending = false
+  let continueCompletion: (() => void) | undefined
+  const handleCompletionKey = (event: KeyboardEvent) => {
+    if (
+      event.code !== 'KeyV' || event.repeat || isPaused() ||
+      !continueCompletion
+    ) return
+    event.preventDefault()
+    continueCompletion()
+  }
+  window.addEventListener('keydown', handleCompletionKey)
   const getQuestSoundUrl = (sound: string) =>
     `${import.meta.env.BASE_URL}${sound}`
   const startActiveLevel = () => {
@@ -399,6 +391,7 @@ async function main() {
       progression.quest.appleCount,
       questDefinition.inventorySlotCount
     ))
+    continueCompletion = undefined
     productionHud.hidePrompt()
     runtimeInput.setEnabled(true)
     virtualController.setEnabled(true)
@@ -451,25 +444,26 @@ async function main() {
     virtualController.setEnabled(false)
     camera.detachControl()
     const isFinalLevel = progression.isFinalLevel
+    continueCompletion = async () => {
+      if (isCompletionActionPending || isPaused()) return
+      isCompletionActionPending = true
+      await soundManager.playEffectAndWait(
+        runtimeUiClickSoundUrl,
+        clickSoundVolume
+      )
+      if (progression.isGameComplete) {
+        window.location.reload()
+        return
+      }
+      if (progression.advance()) startActiveLevel()
+      else isCompletionActionPending = false
+    }
     productionHud.showPrompt({
       title: isFinalLevel ? 'Game Complete' : 'Level Complete',
       body: isFinalLevel ? 'Restart Game?' : 'Next Level?',
       buttons: [{
-        label: 'OK',
-        onClick: async () => {
-          if (isCompletionActionPending) return
-          isCompletionActionPending = true
-          await soundManager.playEffectAndWait(
-            runtimeUiClickSoundUrl,
-            clickSoundVolume
-          )
-          if (progression.isGameComplete) {
-            window.location.reload()
-            return
-          }
-          if (progression.advance()) startActiveLevel()
-          else isCompletionActionPending = false
-        }
+        label: 'Continue (V)',
+        onClick: continueCompletion
       }]
     })
   }
@@ -505,6 +499,13 @@ async function main() {
     },
     onUpscaling: () => {
       debugPreferences.upscalingMode = cycleUpscalingMode(
+        debugPreferences.upscalingMode
+      )
+      synchronizeRenderResolution()
+      saveDebugPreferences()
+    },
+    onRenderScale: () => {
+      debugPreferences.upscalingMode = cycleTemplateRenderScale(
         debugPreferences.upscalingMode
       )
       synchronizeRenderResolution()
@@ -628,6 +629,7 @@ async function main() {
   const maximumPhysicsSteps = 5
   let physicsAccumulatorMs = 0
   let lastPhysicsTime = performance.now()
+  let wasPaused = false
 
   const advancePhysics = (now: number) => {
     const elapsedMs = Math.max(0, now - lastPhysicsTime)
@@ -653,6 +655,27 @@ async function main() {
 
   engine.runRenderLoop(() => {
     const now = performance.now()
+    if (isPaused()) {
+      if (!wasPaused) {
+        runtimeInput.setEnabled(false)
+        virtualController.setEnabled(false)
+        wasPaused = true
+      }
+      lastPhysicsTime = now
+      lastInputTime = now
+      lastOrbiterTime = now
+      physicsAccumulatorMs = 0
+      return
+    }
+    if (wasPaused) {
+      const inputEnabled = !progression.quest.isComplete
+      runtimeInput.setEnabled(inputEnabled)
+      virtualController.setEnabled(inputEnabled)
+      lastPhysicsTime = now
+      lastInputTime = now
+      lastOrbiterTime = now
+      wasPaused = false
+    }
     advancePhysics(now)
     const inputDeltaSeconds = (now - lastInputTime) / 1000
     lastInputTime = now
@@ -695,6 +718,8 @@ async function main() {
   handleResize()
 
   const disposeRuntime = () => {
+    window.removeEventListener('keydown', handleCompletionKey)
+    inputController.dispose()
     threeFingerTap.dispose()
     runtimeInput.dispose()
     playerActions.dispose()
@@ -750,8 +775,6 @@ async function main() {
       )
     })
   }
-}
 
-main().catch(error => {
-  console.error('[index.ts] Error in main:', error)
-})
+  return disposeRuntime
+}

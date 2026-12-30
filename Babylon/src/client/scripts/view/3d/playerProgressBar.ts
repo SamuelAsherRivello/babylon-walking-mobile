@@ -1,14 +1,12 @@
 import {
+  Color3,
+  DynamicTexture,
   MeshBuilder,
+  StandardMaterial,
   TransformNode,
   type AbstractMesh,
   type Scene
 } from '@babylonjs/core'
-import {
-  AdvancedDynamicTexture,
-  Control,
-  Ellipse
-} from '@babylonjs/gui'
 
 export type PlayerProgressBarOptions = {
   backgroundColor: string
@@ -21,9 +19,9 @@ export class PlayerProgressBar {
   private static readonly HIDE_DELAY_SECONDS = 0.5
   private static readonly FADE_SECONDS = 0.1
   private readonly root: AbstractMesh
-  private readonly texture: AdvancedDynamicTexture
-  private readonly background: Ellipse
-  private readonly progress: Ellipse
+  private readonly texture: DynamicTexture
+  private readonly material: StandardMaterial
+  private value = 0
   private readonly options: PlayerProgressBarOptions
   private readonly fadeObserver: { remove: () => void }
   private opacity = 0
@@ -45,21 +43,20 @@ export class PlayerProgressBar {
     this.root.parent = player
     this.root.position.y = 1.5
     this.root.billboardMode = TransformNode.BILLBOARDMODE_ALL
-    this.texture = AdvancedDynamicTexture.CreateForMesh(
-      this.root,
-      256,
-      256
+    this.texture = new DynamicTexture(
+      'player-progress-texture',
+      { width: 256, height: 256 },
+      scene,
+      false
     )
-    this.background = this.createEllipse(
-      'player-progress-bar-background',
-      options.backgroundColor
-    )
-    this.progress = this.createEllipse(
-      'player-progress-bar-progress',
-      options.progressColor
-    )
-    this.texture.addControl(this.background)
-    this.texture.addControl(this.progress)
+    this.texture.hasAlpha = true
+    this.material = new StandardMaterial('player-progress-material', scene)
+    this.material.emissiveTexture = this.texture
+    this.material.emissiveColor = Color3.Black()
+    this.material.opacityTexture = this.texture
+    this.material.disableLighting = true
+    this.material.backFaceCulling = false
+    this.root.material = this.material
     this.setValue(options.startValue)
     this.root.isVisible = false
     this.fadeObserver = scene.onBeforeRenderObservable.add(() => {
@@ -79,8 +76,7 @@ export class PlayerProgressBar {
         Math.abs(difference),
         step
       )
-      this.background.alpha = this.opacity
-      this.progress.alpha = this.opacity
+      this.material.alpha = this.opacity
       if (this.targetOpacity === 0 && this.opacity === 0) {
         this.root.isVisible = false
       }
@@ -93,7 +89,8 @@ export class PlayerProgressBar {
       0,
       Math.min(1, (value - this.options.startValue) / range)
     )
-    this.progress.arc = normalized
+    this.value = normalized
+    this.draw()
   }
 
   public setVisible(isVisible: boolean): void {
@@ -113,19 +110,25 @@ export class PlayerProgressBar {
   public dispose(): void {
     this.fadeObserver.remove()
     this.texture.dispose()
+    this.material.dispose()
     this.root.dispose()
   }
 
-  private createEllipse(name: string, color: string): Ellipse {
-    const ellipse = new Ellipse(name)
-    ellipse.width = '82%'
-    ellipse.height = '82%'
-    ellipse.color = color
-    ellipse.thickness = 14
-    ellipse.background = 'transparent'
-    ellipse.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER
-    ellipse.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER
-    ellipse.isHitTestVisible = false
-    return ellipse
+  private draw(): void {
+    const context = this.texture.getContext()
+    context.clearRect(0, 0, 256, 256)
+    context.lineWidth = 14
+    context.strokeStyle = this.options.backgroundColor
+    context.beginPath()
+    context.arc(128, 128, 98, 0, Math.PI * 2)
+    context.stroke()
+    context.strokeStyle = this.options.progressColor
+    context.beginPath()
+    context.arc(
+      128, 128, 98, -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * this.value
+    )
+    context.stroke()
+    this.texture.update()
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   RenderResolutionController,
+  cycleTemplateRenderScale,
   cycleUpscalingMode,
   getUpscalingFactor,
   upscalingModes,
@@ -48,6 +49,27 @@ class FakeRenderEngine implements RenderResolutionEngine {
 }
 
 describe('render upscaling', () => {
+  it('cycles the template render scales in order', () => {
+    expect(cycleTemplateRenderScale('Off')).toBe('Double')
+    expect(cycleTemplateRenderScale('Double')).toBe('4x')
+    expect(cycleTemplateRenderScale('4x')).toBe('2x')
+    expect(cycleTemplateRenderScale('2x')).toBe('Off')
+    expect(getUpscalingFactor('Double')).toBe(0.5)
+  })
+
+  it('caps doubled rendering at the GPU texture limit', () => {
+    const viewport = { width: 800, height: 600, devicePixelRatio: 2 }
+    const engine = new FakeRenderEngine(() => viewport)
+    const limited = Object.assign(engine, {
+      getCaps: () => ({ maxTextureSize: 2048 })
+    })
+    const controller = new RenderResolutionController(limited, true)
+    const snapshot = controller.synchronize(viewport, 'Double')
+
+    expect(snapshot.renderResolution.width).toBeLessThanOrEqual(2048)
+    expect(snapshot.renderResolution.height).toBeLessThanOrEqual(2048)
+  })
+
   it('cycles through stable mode order and factors', () => {
     expect(upscalingModes).toEqual(['Off', '2x', '4x'])
     expect(upscalingModes.map(getUpscalingFactor)).toEqual([1, 2, 4])

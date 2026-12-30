@@ -180,16 +180,16 @@ collection.
 The game SHALL support a configurable prompt centered in the game frame with
 a title, body, and zero, one, or two buttons. Completing Level 1 or Level 2
 SHALL configure it with title `Level Complete`, body `Next Level?`, and one
-button labeled `OK`. Completing Level 3 SHALL configure it with title
-`Game Complete`, body `Restart Game?`, and one button labeled `OK`. Gameplay
-input MUST stop while the prompt is visible, while UI input MUST remain usable.
+button labeled `Continue (V)`. Completing Level 3 SHALL configure it with title
+`Game Complete`, body `Restart Game?`, and one button labeled
+`Continue (V)`. Gameplay input MUST stop while the prompt is visible, while UI input MUST remain usable.
 
 #### Scenario: Non-final level completes
 
 - **WHEN** the active quest completes in Level 1 or Level 2
 - **THEN** a centered prompt titled `Level Complete` appears
 - **AND** its body reads `Next Level?`
-- **AND** its only button is labeled `OK`
+- **AND** its only button is labeled `Continue (V)`
 - **AND** player and camera gameplay input stop
 
 #### Scenario: Quest completes
@@ -203,25 +203,27 @@ input MUST stop while the prompt is visible, while UI input MUST remain usable.
 - **WHEN** Quest 3 completes in Level 3
 - **THEN** a centered prompt titled `Game Complete` appears
 - **AND** its body reads `Restart Game?`
-- **AND** its only button is labeled `OK`
+- **AND** its only button is labeled `Continue (V)`
 - **AND** player and camera gameplay input stop
 
 #### Scenario: User interacts with completion UI
 
 - **WHEN** either completion prompt is visible on desktop or touch input
-- **THEN** the user can activate the `OK` button
+- **THEN** the user can activate the `Continue (V)` button
+- **AND** pressing V or the touch Shoot control also activates it
+- **AND** these inputs do not fire a projectile
 - **AND** completion UI remains aligned after a viewport resize
 
 ### Requirement: Runtime UI click feedback
 
 Runtime UI SHALL have a click sound declaration independent from the world
 background click declaration. Both declarations SHALL map to `rotate.wav`.
-Activating either completion prompt's `OK` button SHALL play the runtime UI
-click audibly before level advancement or application reload.
+Activating either completion prompt's `Continue (V)` button SHALL play the
+runtime UI click audibly before level advancement or application reload.
 
-#### Scenario: User activates Ok
+#### Scenario: User continues
 
-- **WHEN** the user activates a completion prompt's `OK` button
+- **WHEN** the user activates a completion prompt's `Continue (V)` button
 - **THEN** the separately declared runtime UI click plays
 - **AND** its asset is `rotate.wav`
 - **AND** the game waits for playback completion or a bounded failure fallback
@@ -229,16 +231,16 @@ click audibly before level advancement or application reload.
 
 ### Requirement: Clean gameplay replay
 
-Activating `OK` after Level 1 or Level 2 SHALL advance in place to the next
-level with new quest state. The player SHALL return to Home, inventory SHALL
-be emptied, the HUD title SHALL show the next level and quest, the completion
-prompt SHALL close, and gameplay input SHALL resume. Activating `OK` after
-Level 3 SHALL reload the application and start Level 1 with new in-memory
+Activating `Continue (V)` after Level 1 or Level 2 SHALL advance in place to
+the next level with new quest state. The player SHALL return to Home,
+inventory SHALL be emptied, the HUD title SHALL show the next level and quest, the completion
+prompt SHALL close, and gameplay input SHALL resume. Activating
+`Continue (V)` after Level 3 SHALL reload the application and start Level 1 with new in-memory
 gameplay state. Restart MUST NOT erase saved debug preferences.
 
 #### Scenario: User advances to the next level
 
-- **WHEN** the user activates `OK` after Level 1 or Level 2
+- **WHEN** the user activates `Continue (V)` after Level 1 or Level 2
 - **THEN** the application does not reload
 - **AND** the next numbered level and quest start
 - **AND** the player returns to Home with an empty inventory
@@ -247,7 +249,7 @@ gameplay state. Restart MUST NOT erase saved debug preferences.
 
 #### Scenario: User restarts after game completion
 
-- **WHEN** the user activates `OK` after completing Level 3
+- **WHEN** the user activates `Continue (V)` after completing Level 3
 - **THEN** the application reloads
 - **AND** Level 1 and Quest 1 start with an empty inventory
 - **AND** saved debug preferences remain unchanged
